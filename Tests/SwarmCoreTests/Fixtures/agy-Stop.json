@@ -1,1 +1,1 @@
-{"conversationId":"c1","rootConversationId":"c1","cwd":"/Users/someone/code/stamm","hookEventName":"Stop","terminationReason":"NO_TOOL_CALL","fullyIdle":true,"continuationActive":false,"error":"","executionNum":0,"lastUserInput":"secret prompt words"}
+{"conversationId":"c1","rootConversationId":"c1","cwd":"/Users/someone/code/webapp","hookEventName":"Stop","terminationReason":"NO_TOOL_CALL","fullyIdle":true,"continuationActive":false,"error":"","executionNum":0,"lastUserInput":"secret prompt words"}

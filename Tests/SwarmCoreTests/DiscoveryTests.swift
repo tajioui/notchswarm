@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import SwarmCore
 
-func proc(_ pid: Int32, _ agent: Agent = .claude, tty: String? = "/dev/ttys004", cwd: String? = "/Users/someone/code/stamm",
+func proc(_ pid: Int32, _ agent: Agent = .claude, tty: String? = "/dev/ttys004", cwd: String? = "/Users/someone/code/webapp",
           nested: Bool = false, started: Double = -3600) -> AgentProcess {
     AgentProcess(pid: pid, agent: agent, tty: tty, cwd: cwd, started: t0.addingTimeInterval(started),
                  appPath: "/Applications/Ghostty.app", underAnotherAgent: nested)
@@ -19,7 +19,7 @@ func proc(_ pid: Int32, _ agent: Agent = .claude, tty: String? = "/dev/ttys004",
     let found = discoveredRecords([proc(10, .codex, started: -7200), proc(20, .agy, cwd: nil)], known: [],
                                   firstSeen: [10: t0.addingTimeInterval(-30)], now: t0)
     let r = try #require(found.first)
-    #expect(r.agent == .codex && r.sessionID == "pid-10" && r.project == "stamm" && r.phase == .idle)
+    #expect(r.agent == .codex && r.sessionID == "pid-10" && r.project == "webapp" && r.phase == .idle)
     #expect(r.tty == "/dev/ttys004" && r.agentPID == 10 && r.created == t0.addingTimeInterval(-7200))
     #expect(r.since == t0.addingTimeInterval(-30) && r.isDiscovered)
     #expect(found[1].project == "?" && found[1].since == t0 && found[1].agent == .agy)

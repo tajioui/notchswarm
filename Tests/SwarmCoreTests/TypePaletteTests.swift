@@ -3,7 +3,7 @@ import Testing
 @testable import SwarmCore
 
 func sub(_ name: String, id: String, type: String? = nil) -> HookEvent {
-    HookEvent(agent: .claude, sessionID: "s1", name: name, cwd: "/Users/someone/code/stamm", toolName: name == "PreToolUse" ? "Bash" : nil,
+    HookEvent(agent: .claude, sessionID: "s1", name: name, cwd: "/Users/someone/code/webapp", toolName: name == "PreToolUse" ? "Bash" : nil,
               agentID: id, agentType: type)
 }
 
@@ -33,7 +33,7 @@ func sub(_ name: String, id: String, type: String? = nil) -> HookEvent {
 }
 
 @Test func recordDecodesWithoutNewFields() throws {
-    let old = #"{"agent":"claude","sessionID":"s1","project":"stamm","phase":"tool","created":1800000000,"since":1800000000,"updated":1800000001,"tool":"Bash","subagents":["a1"],"failures":0}"#
+    let old = #"{"agent":"claude","sessionID":"s1","project":"webapp","phase":"tool","created":1800000000,"since":1800000000,"updated":1800000001,"tool":"Bash","subagents":["a1"],"failures":0}"#
     let d = JSONDecoder()
     d.dateDecodingStrategy = .secondsSince1970
     let r = try d.decode(SessionRecord.self, from: Data(old.utf8))

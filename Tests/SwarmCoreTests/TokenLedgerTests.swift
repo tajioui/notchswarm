@@ -5,7 +5,7 @@ import Testing
 /// t0 is exactly on a minute boundary; `now` sits 50 s into that minute.
 let now = t0.addingTimeInterval(50)
 
-func tok(_ secondsAgo: Double, project: String = "stamm", layer: String = "lead", model: String = "m1",
+func tok(_ secondsAgo: Double, project: String = "webapp", layer: String = "lead", model: String = "m1",
          session: String = "claude-s1", input: Int = 10, output: Int = 1, read: Int = 100, write: Int = 0) -> TokenEntry {
     TokenEntry(time: now.addingTimeInterval(-secondsAgo), sessionKey: session, project: project, layer: layer, model: model,
                input: input, output: output, cacheRead: read, cacheWrite: write)

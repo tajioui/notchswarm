@@ -10,7 +10,7 @@ func fixture(_ name: String) -> Data {
 let t0 = Date(timeIntervalSince1970: 1_800_000_000)
 
 func ev(_ name: String, tool: String? = nil, agentID: String? = nil, notification: String? = nil,
-        cwd: String? = "/Users/someone/code/stamm", agent: Agent = .claude) -> HookEvent {
+        cwd: String? = "/Users/someone/code/webapp", agent: Agent = .claude) -> HookEvent {
     HookEvent(agent: agent, sessionID: "s1", name: name, cwd: cwd, toolName: tool,
               notificationType: notification, agentID: agentID)
 }
@@ -27,7 +27,7 @@ func run(_ events: [HookEvent], from start: SessionRecord? = nil) -> SessionReco
 @Test func decodeKeepsOnlyWhitelistedFields() {
     let e = HookEvent.decode(fixture("claude-UserPromptSubmit"), agent: .claude)!
     #expect(e.sessionID == "s1" && e.name == "UserPromptSubmit")
-    #expect(e.cwd == "/Users/someone/code/stamm")
+    #expect(e.cwd == "/Users/someone/code/webapp")
     #expect(e.toolName == nil && e.agentID == nil && e.notificationType == nil)
     #expect(!String(describing: e).contains("secret"))
 }
@@ -61,7 +61,7 @@ func run(_ events: [HookEvent], from start: SessionRecord? = nil) -> SessionReco
 
 @Test func sessionStartCreatesIdleRecord() {
     let r = run([ev("SessionStart")])!
-    #expect(r.phase == .idle && r.project == "stamm" && r.agent == .claude && r.sessionID == "s1")
+    #expect(r.phase == .idle && r.project == "webapp" && r.agent == .claude && r.sessionID == "s1")
     #expect(r.created == t0 && r.since == t0)
 }
 

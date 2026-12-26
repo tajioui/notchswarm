@@ -7,7 +7,7 @@ func node(_ name: String, _ value: Int, _ children: [FlowNode] = []) -> FlowNode
 }
 
 let sampleTree = node("all", 400, [
-    node("stamm", 300, [node("lead", 200, [node("opus", 200)]), node("Explore", 100, [node("haiku", 60), node("opus", 40)])]),
+    node("webapp", 300, [node("lead", 200, [node("opus", 200)]), node("Explore", 100, [node("haiku", 60), node("opus", 40)])]),
     node("horbach", 100, [node("codex", 100, [node("gpt", 100)])]),
 ])
 
@@ -20,7 +20,7 @@ func close(_ a: Double, _ b: Double) -> Bool { abs(a - b) < 1e-9 }
         #expect(close(r.first!.x, 0) && close(r.last!.x + r.last!.width, 402))
     }
     let projects = blocks.filter { $0.row == 0 }
-    #expect(projects.map(\.path) == [["stamm"], ["horbach"]])
+    #expect(projects.map(\.path) == [["webapp"], ["horbach"]])
     #expect(close(projects[0].width, 300) && close(projects[1].x, 302) && projects[0].value == 300)
 }
 
@@ -31,7 +31,7 @@ func close(_ a: Double, _ b: Double) -> Bool { abs(a - b) < 1e-9 }
         #expect(b.x >= parent.x - 1e-9 && b.x + b.width <= parent.x + parent.width + 1e-9)
     }
     #expect(blocks.filter { $0.row == 2 }.map { $0.path.joined(separator: "/") }
-            == ["stamm/lead/opus", "stamm/Explore/haiku", "stamm/Explore/opus", "horbach/codex/gpt"])
+            == ["webapp/lead/opus", "webapp/Explore/haiku", "webapp/Explore/opus", "horbach/codex/gpt"])
 }
 
 @Test func layoutKeepsGaps() {

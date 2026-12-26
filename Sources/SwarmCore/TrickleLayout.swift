@@ -1,7 +1,7 @@
 /// One block of the trickle bars: row 0 projects, row 1 agent layers, row 2 models.
 public struct TrickleBlock: Equatable, Sendable {
     public var row: Int
-    /// Names from the project down, e.g. ["stamm", "Explore", "haiku"].
+    /// Names from the project down, e.g. ["webapp", "Explore", "haiku"].
     public var path: [String]
     public var x: Double
     public var width: Double

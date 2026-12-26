@@ -5,7 +5,7 @@ import Testing
 func agyEvent(_ name: String, conversation: String = "c1", root: String = "c1", tool: String? = nil,
               error: String = "", reason: String? = nil, fullyIdle: Bool? = nil) -> HookEvent {
     var o: [String: Any] = ["conversationId": conversation, "rootConversationId": root, "hookEventName": name,
-                            "cwd": "/Users/someone/code/stamm", "error": error]
+                            "cwd": "/Users/someone/code/webapp", "error": error]
     if let tool { o["toolCall"] = ["id": "t", "name": tool, "args": [:]] }
     if let reason { o["terminationReason"] = reason }
     if let fullyIdle { o["fullyIdle"] = fullyIdle }
@@ -21,14 +21,14 @@ func runAgy(_ names: [HookEvent], from start: SessionRecord? = nil) -> SessionRe
 @Test func decodeAgyEvent() throws {
     let e = try #require(HookEvent.decode(fixture("agy-PreToolUse"), agent: .agy))
     #expect(e.agent == .agy && e.sessionID == "c1" && e.name == "PreToolUse")
-    #expect(e.toolName == "run_command" && e.cwd == "/Users/someone/code/stamm" && e.agentID == nil)
+    #expect(e.toolName == "run_command" && e.cwd == "/Users/someone/code/webapp" && e.agentID == nil)
     #expect(Agent.agy.label == "Antigravity")
 }
 
 @Test func agyDecodeDropsPromptAndResult() throws {
     let e = try #require(HookEvent.decode(fixture("agy-PostToolUse-error"), agent: .agy))
     #expect(!"\(e)".contains("secret"))
-    #expect(e.failed && e.cwd == "/Users/someone/code/stamm")
+    #expect(e.failed && e.cwd == "/Users/someone/code/webapp")
 }
 
 @Test func agyPreInvocationMeansThinking() {

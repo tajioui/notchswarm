@@ -22,7 +22,7 @@ func codexTokens(input: Int, cached: Int, output: Int, ts: String = "2026-12-26T
                                                      "reasoning_output_tokens": 0, "total_tokens": input + output]]]])
 }
 
-func record(_ agent: Agent, transcript: URL?, project: String = "stamm") -> SessionRecord {
+func record(_ agent: Agent, transcript: URL?, project: String = "webapp") -> SessionRecord {
     var r = SessionRecord(agent: agent, sessionID: "s1", project: project, created: t0, since: t0, updated: t0)
     r.transcriptPath = transcript?.path
     return r
@@ -58,7 +58,7 @@ func write(_ text: String, to url: URL, append: Bool = false) {
           + line(["type": "user", "message": ["role": "user", "content": "secret prompt"]]) + claudeRow(id: "m2", input: 3, output: 2), to: file)
     let e = TokenReader().read(record(.claude, transcript: file))
     #expect(e.count == 2)
-    #expect(e[0] == TokenEntry(time: Date(timeIntervalSince1970: 1_798_300_800.5), sessionKey: "claude-s1", project: "stamm",
+    #expect(e[0] == TokenEntry(time: Date(timeIntervalSince1970: 1_798_300_800.5), sessionKey: "claude-s1", project: "webapp",
                                layer: "lead", model: "claude-x", input: 10, output: 5, cacheRead: 100, cacheWrite: 7))
     #expect(e[1].input == 3 && e[1].output == 2)
 }

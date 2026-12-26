@@ -1,1 +1,1 @@
-{"conversationId":"c1","rootConversationId":"c1","cwd":"","workspacePaths":["/Users/someone/code/stamm"],"hookEventName":"PostToolUse","lastUserInput":"secret prompt words","toolCall":{"id":"t1","name":"run_command","args":{}},"result":"secret output","error":"exit status 1","stepIdx":3}
+{"conversationId":"c1","rootConversationId":"c1","cwd":"","workspacePaths":["/Users/someone/code/webapp"],"hookEventName":"PostToolUse","lastUserInput":"secret prompt words","toolCall":{"id":"t1","name":"run_command","args":{}},"result":"secret output","error":"exit status 1","stepIdx":3}
