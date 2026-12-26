@@ -1,5 +1,12 @@
-// Replaced in Task 6.
+import AppKit
+
 @main
 struct SwarmApp {
-    static func main() {}
+    @MainActor static func main() {
+        let app = NSApplication.shared
+        let delegate = AppDelegate()
+        app.delegate = delegate
+        app.setActivationPolicy(.accessory)
+        app.run()
+    }
 }
