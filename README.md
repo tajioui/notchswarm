@@ -1,10 +1,10 @@
 # Swarm
 
-Your Claude Code and Codex sessions, on the MacBook notch.
+Your Claude Code, Codex and Antigravity sessions, on the MacBook notch.
 
 ![Swarm on the notch: three sessions, one asks for permission, two finish](docs/swarm.gif)
 
-One dot per session. Subagents orbit the session that started them. You see at a glance which session needs you, without switching windows.
+One dot per session. Subagents orbit the session that started them, coloured by type: Explore blue, Plan orange, general-purpose aqua, any other type grey. You see at a glance which session needs you, without switching windows.
 
 | Colour | Means |
 |---|---|
@@ -15,7 +15,8 @@ One dot per session. Subagents orbit the session that started them. You see at a
 | red, one ring | failed |
 | grey | idle |
 
-- **Hover the notch** to see every session: folder, Claude or Codex, what it's doing, for how long, subagents.
+- **Hover the notch** to see every session: folder, agent, what it's doing, for how long, subagents, and tokens per minute.
+- **Flow** (the second tab when you hover) shows where your tokens went in the last hour or 24 hours: projects on top, the agents under them (Claude, its subagent types, Codex, Antigravity), the models at the bottom. Point at a block for its numbers. Fresh tokens by default; "+ cache" adds cache reads and writes.
 - **Click** a row, or the notch itself, to jump to that session's terminal. Ghostty gets the exact tab, Terminal and iTerm2 should too (less tested). Other apps come to the front.
 - **Right-click** the notch to pick a look (Swarm, Pips, Ears, Glow) and the moments: drop down when a session needs you, ripple when done, waiting heat, peek, click to jump.
 - **Never covers the menu bar.** Swarm draws beside the notch when the menu bar has room there, and under it when it doesn't. Under the notch it fades when your pointer comes close, and clicks always pass through.
@@ -36,17 +37,20 @@ To keep it with your other apps: `cp -R "$(brew --prefix notchswarm)/Swarm.app" 
 Swarm shows a few demo sessions, then asks to connect the agents it found. Connect:
 
 1. copies a tiny `swarm-hook` command to `~/Library/Application Support/Swarm/bin/`,
-2. backs up `~/.claude/settings.json` and `~/.codex/hooks.json` next to themselves,
-3. adds one hook entry per event to each. Nothing else in those files changes. "What this adds" shows the exact entry before you click.
+2. backs up `~/.claude/settings.json`, `~/.codex/hooks.json` and `~/.gemini/config/hooks.json` (for the agents it found) next to themselves,
+3. adds one hook entry per event to each (for Antigravity, one hook group named `swarm`). Nothing else in those files changes. "What this adds" shows the exact entry before you click.
 
 Undo removes exactly those entries. Codex asks once to trust new hooks: type `/hooks` in Codex and trust `swarm-hook`.
 
+Antigravity's hooks have no permission or session-end event, so its sessions never turn amber, and they leave the notch when `agy` exits.
+
 ## Privacy
 
-- The agent hands the hook the whole event. The hook keeps only the session id, event name, tool name, folder name, terminal tty and terminal app. Prompts, tool input and tool output are never written anywhere.
+- The agent hands the hook the whole event. The hook keeps only the session id, event name, tool name, subagent type, folder name, terminal tty, terminal app and where the agent keeps its transcript. Prompts, tool input and tool output are never written anywhere.
 - It writes one small file per session to `~/Library/Application Support/Swarm/sessions/` and deletes it when the session ends.
+- For token counts, the app reads each agent's own transcript. Transcripts contain your prompts and replies; Swarm keeps only token numbers, model names and times from them, as per-minute totals for 24 hours in `~/Library/Application Support/Swarm/tokens.json`.
 - Nothing is sent anywhere. No network, no analytics, no API keys.
-- The hook prints nothing, always exits 0 and never changes a permission decision. It takes about 6 ms on an M-series Mac.
+- The hook prints nothing (for Antigravity it prints `{}`, which means "no decision"), always exits 0 and never changes a permission decision. It takes about 6 ms on an M-series Mac.
 
 ## Uninstall
 
