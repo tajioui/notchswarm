@@ -14,6 +14,11 @@ final class SwarmModel: ObservableObject {
     }
     @Published var placement: Placement = .under
     @Published var notch: CGSize = CGSize(width: 185, height: 32)
+    /// Notch and menu bar slot in canvas coordinates (origin top-left of the overlay).
+    @Published var notchLocal: CGRect = .zero
+    @Published var slotLocal: CGRect?
+    /// Under placement: the pointer is close to the strip, so it steps back.
+    @Published var faded = false
 
     let store = SessionStore.standard
     private var demoSim = DemoSim()
