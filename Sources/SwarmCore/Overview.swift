@@ -69,3 +69,10 @@ public struct Overview: Equatable, Sendable {
         all.filter { $0.phase == .needsYou }.min { $0.since < $1.since }
     }
 }
+
+extension Overview {
+    /// Where a click on the notch goes: the session waiting longest, else the one that changed last.
+    public func jumpTarget() -> SessionRecord? {
+        oldestNeedsYou() ?? all.filter { $0.phase != .idle }.max { $0.since < $1.since }
+    }
+}

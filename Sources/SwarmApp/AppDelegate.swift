@@ -14,7 +14,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var lastPreferred: Placement?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        panel.contentView = ClickThroughHost(rootView: NotchRoot(model: model, canvas: canvas))
+        panel.contentView = ClickThroughHost(rootView: NotchRoot(
+            model: model, canvas: canvas,
+            onPick: { [weak self] r in self?.jump(to: r) },
+            onNotchClick: { [weak self] in
+                guard let self, let r = self.model.overview.jumpTarget() else { return }
+                self.jump(to: r)
+            }))
         place()
         panel.orderFrontRegardless()
         model.watch()
@@ -86,16 +92,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// What hangs below the notch fades when the pointer comes within 48 pt below it.
+    func jump(to r: SessionRecord) {
+        guard model.prefs.jump, !model.demo else { return }
+        Jump.focus(r)
+    }
+
+    /// 30 times a second: hover over the notch band opens the peek list and makes the panel clickable;
+    /// what hangs below the notch fades when the pointer comes within 48 pt below it.
     func pollPointer() {
-        guard let info = notch, let under = model.underSize, under.height > info.rect.height else {
-            if model.faded { model.faded = false }
-            return
-        }
+        guard let info = notch else { return }
         let p = NSEvent.mouseLocation
-        let rows = under.height - info.rect.height
-        let strip = CGRect(x: info.rect.midX - under.width / 2 - 6, y: info.rect.minY - rows, width: under.width + 12, height: rows)
-        let near = p.y < info.rect.minY && strip.insetBy(dx: -48, dy: -48).contains(p)
+        var band = info.rect.insetBy(dx: -6, dy: 0)
+        band.size.height += 2
+        let slotRect = model.placement == .beside ? slot.frame() : nil
+        let inBand = band.contains(p) || slotRect?.insetBy(dx: 0, dy: -1).contains(p) == true
+        var islandRect: CGRect?
+        if let under = model.underSize {
+            islandRect = CGRect(x: info.rect.midX - under.width / 2 - 6, y: info.rect.maxY - under.height,
+                                width: under.width + 12, height: under.height + 2)
+        }
+        let inPeek = model.peekOpen && islandRect?.insetBy(dx: -8, dy: -8).contains(p) == true
+        let hover = inBand || inPeek
+        if hover != model.hovering { model.hovering = hover }
+        if panel.ignoresMouseEvents == hover { panel.ignoresMouseEvents = !hover }
+
+        var near = false
+        if let islandRect, islandRect.height > info.rect.height + 2, !hover {
+            let rows = CGRect(x: islandRect.minX, y: islandRect.minY, width: islandRect.width,
+                              height: islandRect.height - info.rect.height - 2)
+            near = p.y < info.rect.minY && rows.insetBy(dx: -48, dy: -48).contains(p)
+        }
         if near != model.faded { model.faded = near }
     }
 }

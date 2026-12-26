@@ -6,6 +6,7 @@ struct NotchRoot: View {
     @ObservedObject var model: SwarmModel
     let canvas: CGSize
     var onPick: (SessionRecord) -> Void = { _ in }
+    var onNotchClick: () -> Void = {}
 
     var body: some View {
         let o = model.overview
@@ -30,6 +31,17 @@ struct NotchRoot: View {
                     .opacity(model.faded && !model.peekOpen ? 0.15 : 1)
                     .offset(x: notch.midX - under.width / 2 - 6)
                     .transition(.scale(scale: 0.92, anchor: .top).combined(with: .opacity))
+            }
+            // The notch band (and the Beside slot) take clicks; everything else lets them through.
+            Color.clear.contentShape(Rectangle())
+                .frame(width: notch.width + 12, height: notch.height)
+                .offset(x: notch.minX - 6)
+                .onTapGesture { onNotchClick() }
+            if model.placement == .beside, let slot = model.slotLocal {
+                Color.clear.contentShape(Rectangle())
+                    .frame(width: slot.width, height: notch.height)
+                    .offset(x: slot.minX)
+                    .onTapGesture { onNotchClick() }
             }
         }
         .overlayPreferenceValue(DotAnchorKey.self) { anchors in
