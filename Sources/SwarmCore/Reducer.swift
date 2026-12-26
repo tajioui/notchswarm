@@ -34,9 +34,11 @@ public func reduce(_ record: SessionRecord?, _ event: HookEvent, now: Date) -> S
         // Antigravity has no SubagentStop: a subagent conversation's own Stop ends its orbit.
         if event.name == "Stop" {
             r.subagents.removeAll { $0 == id }
+            r.subagentTypes[id] = nil
             return r
         }
         if !r.subagents.contains(id) { r.subagents = (r.subagents + [id]).sorted() }
+        if let type = event.agentType { r.subagentTypes[id] = type }
         if needsYou(event) {
             set(.needsYou)
         } else if r.phase == .needsYou {
@@ -49,6 +51,7 @@ public func reduce(_ record: SessionRecord?, _ event: HookEvent, now: Date) -> S
     case "SessionStart":
         set(.idle)
         r.subagents = []
+        r.subagentTypes = [:]
     case "UserPromptSubmit":
         set(.thinking)
         r.tool = nil
@@ -66,16 +69,18 @@ public func reduce(_ record: SessionRecord?, _ event: HookEvent, now: Date) -> S
         if needsYou(event) { set(.needsYou) }
     case "SubagentStart":
         if let id = event.agentID, !r.subagents.contains(id) { r.subagents = (r.subagents + [id]).sorted() }
+        if let id = event.agentID, let type = event.agentType { r.subagentTypes[id] = type }
         if r.phase == .idle { set(.thinking) }
     case "SubagentStop":
         r.subagents.removeAll { $0 == event.agentID }
+        if let id = event.agentID { r.subagentTypes[id] = nil }
     case "Stop" where event.agent == .agy:
         switch event.stopReason {
         case "ERROR": set(.failed)
         case "USER_CANCELED": set(.idle)
         default:
             // Background work or subagents still running: not done yet.
-            if event.fullyIdle == false { set(.thinking) } else { set(.done); r.subagents = [] }
+            if event.fullyIdle == false { set(.thinking) } else { set(.done); r.subagents = []; r.subagentTypes = [:] }
         }
     case "PreInvocation":
         set(.thinking)
@@ -85,6 +90,7 @@ public func reduce(_ record: SessionRecord?, _ event: HookEvent, now: Date) -> S
     case "Stop":
         set(.done)
         r.subagents = []
+        r.subagentTypes = [:]
     case "StopFailure":
         set(.failed)
     case "Interrupt":

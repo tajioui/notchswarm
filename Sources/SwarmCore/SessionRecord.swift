@@ -21,6 +21,8 @@ public struct SessionRecord: Codable, Equatable, Sendable {
     public var tool: String?
     /// Ids of subagents currently running, sorted and unique.
     public var subagents: [String]
+    /// Type of each running subagent, when the agent reports one.
+    public var subagentTypes: [String: String]
     /// Consecutive failed tool calls.
     public var failures: Int
     public var tty: String?
@@ -29,7 +31,8 @@ public struct SessionRecord: Codable, Equatable, Sendable {
     public var agentPID: Int32?
 
     public init(agent: Agent, sessionID: String, project: String, phase: Phase = .idle, created: Date,
-                since: Date, updated: Date, tool: String? = nil, subagents: [String] = [], failures: Int = 0,
+                since: Date, updated: Date, tool: String? = nil, subagents: [String] = [],
+                subagentTypes: [String: String] = [:], failures: Int = 0,
                 tty: String? = nil, app: String? = nil, agentPID: Int32? = nil) {
         self.agent = agent
         self.sessionID = sessionID
@@ -40,9 +43,31 @@ public struct SessionRecord: Codable, Equatable, Sendable {
         self.updated = updated
         self.tool = tool
         self.subagents = subagents
+        self.subagentTypes = subagentTypes
         self.failures = failures
         self.tty = tty
         self.app = app
         self.agentPID = agentPID
+    }
+}
+
+extension SessionRecord {
+    /// Files written by older versions lack the newer fields; those default instead of failing.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        agent = try c.decode(Agent.self, forKey: .agent)
+        sessionID = try c.decode(String.self, forKey: .sessionID)
+        project = try c.decode(String.self, forKey: .project)
+        phase = try c.decode(Phase.self, forKey: .phase)
+        created = try c.decode(Date.self, forKey: .created)
+        since = try c.decode(Date.self, forKey: .since)
+        updated = try c.decode(Date.self, forKey: .updated)
+        tool = try c.decodeIfPresent(String.self, forKey: .tool)
+        subagents = try c.decodeIfPresent([String].self, forKey: .subagents) ?? []
+        subagentTypes = try c.decodeIfPresent([String: String].self, forKey: .subagentTypes) ?? [:]
+        failures = try c.decodeIfPresent(Int.self, forKey: .failures) ?? 0
+        tty = try c.decodeIfPresent(String.self, forKey: .tty)
+        app = try c.decodeIfPresent(String.self, forKey: .app)
+        agentPID = try c.decodeIfPresent(Int32.self, forKey: .agentPID)
     }
 }

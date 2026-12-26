@@ -27,8 +27,9 @@ struct SessionDot: View {
             ZStack {
                 ForEach(0..<satellites, id: \.self) { n in
                     let a = t * 2.4 + Double(n) * 2 * Double.pi / Double(satellites)
-                    Circle().fill(Theme.color(record.phase).opacity(0.85))
-                        .frame(width: 3, height: 3)
+                    let type = record.subagentTypes[record.subagents[n]]
+                    Circle().fill(Theme.color(TypePalette.slot(forSubagentType: type)))
+                        .frame(width: 3.5, height: 3.5)
                         .offset(x: CGFloat(cos(a) * 8), y: CGFloat(sin(a) * 8))
                 }
                 Circle().fill(color).frame(width: d, height: d).opacity(opacity)

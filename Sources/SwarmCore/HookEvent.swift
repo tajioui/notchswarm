@@ -9,6 +9,8 @@ public struct HookEvent: Equatable, Sendable {
     public var toolName: String?
     public var notificationType: String?
     public var agentID: String?
+    /// Subagent type (Claude Code: Explore, Plan, general-purpose or a custom agent's name).
+    public var agentType: String?
     /// The tool call failed (Antigravity's PostToolUse carries a non-empty `error`).
     public var failed: Bool
     /// Antigravity's Stop: `terminationReason` and `fullyIdle`.
@@ -16,7 +18,7 @@ public struct HookEvent: Equatable, Sendable {
     public var fullyIdle: Bool?
 
     public init(agent: Agent, sessionID: String, name: String, cwd: String? = nil, toolName: String? = nil,
-                notificationType: String? = nil, agentID: String? = nil, failed: Bool = false,
+                notificationType: String? = nil, agentID: String? = nil, agentType: String? = nil, failed: Bool = false,
                 stopReason: String? = nil, fullyIdle: Bool? = nil) {
         self.agent = agent
         self.sessionID = sessionID
@@ -25,6 +27,7 @@ public struct HookEvent: Equatable, Sendable {
         self.toolName = toolName
         self.notificationType = notificationType
         self.agentID = agentID
+        self.agentType = agentType
         self.failed = failed
         self.stopReason = stopReason
         self.fullyIdle = fullyIdle
@@ -40,7 +43,8 @@ public struct HookEvent: Equatable, Sendable {
         if agent == .agy { return decodeAntigravity(object, text) }
         guard let sessionID = text("session_id"), let name = text("hook_event_name") else { return nil }
         return HookEvent(agent: agent, sessionID: sessionID, name: name, cwd: text("cwd"), toolName: text("tool_name"),
-                         notificationType: text("notification_type"), agentID: text("agent_id"))
+                         notificationType: text("notification_type"), agentID: text("agent_id"),
+                         agentType: text("agent_type"))
     }
 
     /// Antigravity uses camelCase and conversations: a subagent is a conversation whose root differs.

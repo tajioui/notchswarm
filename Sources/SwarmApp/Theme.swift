@@ -2,6 +2,21 @@ import SwiftUI
 import SwarmCore
 
 enum Theme {
+    /// Agent-kind colours, validated on black (dataviz validator, all pairs, 26.12.2026).
+    static func color(_ slot: TypePalette.Slot) -> Color {
+        switch slot {
+        case .explore: hex(0x338CED)
+        case .plan: hex(0xE76624)
+        case .general: hex(0x00A888)
+        case .otherSubagent: hex(0x6B6B6B)
+        case .agent: hex(0xC4C4C4)
+        }
+    }
+
+    static func hex(_ v: UInt32) -> Color {
+        Color(red: Double(v >> 16 & 0xFF) / 255, green: Double(v >> 8 & 0xFF) / 255, blue: Double(v & 0xFF) / 255)
+    }
+
     static func color(_ phase: Phase) -> Color {
         switch phase {
         case .thinking: Color(red: 0.62, green: 0.48, blue: 1.0)
