@@ -75,13 +75,15 @@ struct UnderIsland: View {
             Color.clear.frame(height: model.notch.height)
             if model.cardOpen {
                 if model.lookRowHeight > 0 {
-                    LookRow(look: model.look, overview: model.shown, heat: model.prefs.heat, spread: true, react: false)
+                    LookRow(look: model.look, overview: model.shown, heat: model.prefs.heat, spread: true, react: false,
+                            gap: model.shownGap)
                         .frame(width: size.width, height: model.lookRowHeight)
                 }
                 OnboardingCard(model: model).transition(.opacity)
             } else if model.pickerOpen {
                 if model.lookRowHeight > 0 {
-                    LookRow(look: model.look, overview: model.shown, heat: model.prefs.heat, spread: true, react: false)
+                    LookRow(look: model.look, overview: model.shown, heat: model.prefs.heat, spread: true, react: false,
+                            gap: model.shownGap)
                         .frame(width: size.width, height: model.lookRowHeight)
                 }
                 PickerCard(model: model, onQuit: onQuit).transition(.opacity)
@@ -94,7 +96,7 @@ struct UnderIsland: View {
                 }
                 if model.lookRowHeight > 0 {
                     LookRow(look: model.look, overview: model.overview, heat: model.prefs.heat, spread: true,
-                            react: model.prefs.ripple)
+                            react: model.prefs.ripple, gap: model.dotGap)
                         .frame(width: size.width, height: model.lookRowHeight)
                 }
             }

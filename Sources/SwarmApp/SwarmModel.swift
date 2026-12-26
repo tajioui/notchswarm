@@ -152,11 +152,21 @@ final class SwarmModel: ObservableObject {
 
     var lookRowWidth: CGFloat {
         switch look {
-        case .swarm: DotRow.width(shown, orbit: true)
+        case .swarm: DotRow.width(shown, orbit: true, gap: shownGap)
         case .pips: DotRow.width(shown, orbit: false)
         case .ears: notch.width + 40
         case .glow: 0
         }
+    }
+
+    /// Space between Swarm dots for the real sessions (the picker's demo row keeps the default).
+    @Published private(set) var dotGap: CGFloat = 12
+    var shownGap: CGFloat? { pickerOpen && !overview.visible ? nil : dotGap }
+
+    /// Under the notch, Swarm's row stays within the notch: dots move closer, and the least urgent fold into "+N".
+    func dotFit(total: Int) -> DotFit {
+        guard placement == .under, look == .swarm else { return DotFit(count: min(total, Overview.maxDots), gap: 12) }
+        return fitDots(total: total, width: Double(notch.width), minGap: 8, maxGap: 12)
     }
 
     /// Width the menu bar slot needs for this look (Beside placement); 0 = no slot.
@@ -191,7 +201,10 @@ final class SwarmModel: ObservableObject {
         self.records = loadedRecords
         // Sessions that haven't sent a hook event yet (e.g. idle since before Connect) still get a dot.
         let placeholders = discoveredRecords(scanned, known: loadedRecords, firstSeen: firstSeen, now: Date())
-        let next = Overview(records: demo ? demoSim.records : loadedRecords + placeholders, now: Date())
+        let all = demo ? demoSim.records : loadedRecords + placeholders
+        let fit = dotFit(total: all.count)
+        if CGFloat(fit.gap) != dotGap { dotGap = CGFloat(fit.gap) }
+        let next = Overview(records: all, now: Date(), limit: fit.count)
         if loaded { react(to: moments(from: overview, to: next)) }
         loaded = true
         if let b = banner, !next.isWaiting(key: b.key) { banner = nil }

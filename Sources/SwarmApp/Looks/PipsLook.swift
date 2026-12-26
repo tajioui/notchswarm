@@ -8,10 +8,11 @@ struct LookRow: View {
     var heat = false
     var spread = false
     var react = true
+    var gap: CGFloat? = nil
 
     var body: some View {
         switch look {
-        case .swarm: DotRow(overview: overview, orbit: true, heat: heat, react: react)
+        case .swarm: DotRow(overview: overview, orbit: true, heat: heat, react: react, gap: gap)
         case .pips: DotRow(overview: overview, orbit: false, heat: heat, react: react).scaleEffect(0.8)
         case .ears: EarsCounts(overview: overview, spread: spread)
         case .glow: EmptyView()

@@ -7,9 +7,11 @@ struct DotRow: View {
     var orbit = true
     var heat = false
     var react = true
+    /// Space between dots; tightens when many sessions share the notch.
+    var gap: CGFloat? = nil
 
     var body: some View {
-        HStack(spacing: orbit ? 12 : 4) {
+        HStack(spacing: gap ?? (orbit ? 12 : 4)) {
             ForEach(overview.sessions, id: \.key) { r in
                 SessionDot(record: r, orbit: orbit, heat: heat, react: react)
                     .anchorPreference(key: DotAnchorKey.self, value: .center) { [r.key: $0] }
@@ -22,9 +24,9 @@ struct DotRow: View {
         }
     }
 
-    static func width(_ overview: Overview, orbit: Bool) -> CGFloat {
+    static func width(_ overview: Overview, orbit: Bool, gap: CGFloat? = nil) -> CGFloat {
         let n = CGFloat(overview.sessions.count)
-        let dots = n * 12 + max(n - 1, 0) * (orbit ? 12 : 4)
+        let dots = n * 12 + max(n - 1, 0) * (gap ?? (orbit ? 12 : 4))
         return dots + (overview.overflow > 0 ? 22 : 0) + 28
     }
 }

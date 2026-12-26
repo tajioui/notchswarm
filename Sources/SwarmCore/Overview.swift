@@ -43,7 +43,8 @@ public struct Overview: Equatable, Sendable {
 
     public static let empty = Overview(records: [], now: Date())
 
-    public init(records: [SessionRecord], now: Date) {
+    /// `limit`: the most dots to show (fewer when the notch is narrow); the rest count as overflow.
+    public init(records: [SessionRecord], now: Date, limit: Int = Overview.maxDots) {
         let faded = records.map { r -> SessionRecord in
             var r = r
             r.phase = displayPhase(r, now: now)
@@ -53,7 +54,7 @@ public struct Overview: Equatable, Sendable {
         // Keep the most urgent sessions when there are too many, then show them in creation order.
         let kept = Set(byCreation.enumerated()
             .sorted { ($0.element.phase.rank, -$0.offset) > ($1.element.phase.rank, -$1.offset) }
-            .prefix(Self.maxDots).map(\.offset))
+            .prefix(max(0, min(limit, Self.maxDots))).map(\.offset))
         all = byCreation
         sessions = byCreation.enumerated().filter { kept.contains($0.offset) }.map(\.element)
         overflow = byCreation.count - sessions.count
