@@ -2,9 +2,11 @@
 # Builds build/Swarm.app (app + bundled swarm-hook), ad-hoc signed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-swift build -c release --product Swarm >/dev/null
-swift build -c release --product swarm-hook >/dev/null
-BIN=$(swift build -c release --show-bin-path)
+# Homebrew builds inside its own sandbox and passes SWIFT_BUILD_FLAGS=--disable-sandbox.
+FLAGS=${SWIFT_BUILD_FLAGS:-}
+swift build -c release $FLAGS --product Swarm >/dev/null
+swift build -c release $FLAGS --product swarm-hook >/dev/null
+BIN=$(swift build -c release $FLAGS --show-bin-path)
 APP=build/Swarm.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
