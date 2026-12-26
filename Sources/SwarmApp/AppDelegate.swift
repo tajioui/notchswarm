@@ -56,16 +56,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let info = notch else { return }
         let preferred = model.prefs.placement
         if preferred != lastPreferred { nextProbe = .distantPast; lastPreferred = preferred }
-        guard preferred != .under, info.hasNotch else {
+        guard preferred != .under, info.hasNotch, model.look != .glow else {
             slot.remove()
             model.placement = .under
             model.slotLocal = nil
             return
         }
-        let o = model.overview
-        let want = o.visible ? max(40, DotRow.width(o, orbit: true) - 12) : 0
+        let want = model.slotWidth
         if model.placement == .under && !slot.exists {
-            guard o.visible, Date() >= nextProbe else { return }
+            guard want > 0, Date() >= nextProbe else { return }
             nextProbe = Date().addingTimeInterval(60)
             slot.setLength(want, force: true)
         } else {
@@ -87,15 +86,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Under placement fades when the pointer comes within 48 pt below the strip.
+    /// What hangs below the notch fades when the pointer comes within 48 pt below it.
     func pollPointer() {
-        guard let info = notch, model.placement == .under, model.overview.visible else {
+        guard let info = notch, let under = model.underSize, under.height > info.rect.height else {
             if model.faded { model.faded = false }
             return
         }
         let p = NSEvent.mouseLocation
-        let width = max(DotRow.width(model.overview, orbit: true), info.rect.width) + 12
-        let strip = CGRect(x: info.rect.midX - width / 2, y: info.rect.minY - 22, width: width, height: 22)
+        let rows = under.height - info.rect.height
+        let strip = CGRect(x: info.rect.midX - under.width / 2 - 6, y: info.rect.minY - rows, width: under.width + 12, height: rows)
         let near = p.y < info.rect.minY && strip.insetBy(dx: -48, dy: -48).contains(p)
         if near != model.faded { model.faded = near }
     }

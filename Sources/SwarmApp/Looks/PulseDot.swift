@@ -7,6 +7,8 @@ struct SessionDot: View {
     var orbit = true
     var heat = false
     var size: CGFloat = 6
+    /// Pop when done, shake when failed, in the first moments after the change.
+    var react = true
 
     var body: some View {
         TimelineView(.animation) { ctx in
@@ -19,6 +21,9 @@ struct SessionDot: View {
             let speed = hot ? 4 + 8 * k : Theme.pulse(record.phase)
             let opacity = speed == 0 ? (record.phase == .idle ? 0.4 : 1.0) : 0.45 + 0.55 * wave(t, speed)
             let satellites = orbit && record.phase != .idle ? min(record.subagents.count, 6) : 0
+            let fresh = react ? min(max(waited / 0.45, 0), 1) : 1
+            let pop = record.phase == .done && fresh < 1 ? 1 + 0.6 * sin(Double.pi * fresh) : 1
+            let shake = record.phase == .failed && fresh < 1 ? CGFloat(sin(fresh * Double.pi * 6) * 2.5 * (1 - fresh)) : 0
             ZStack {
                 ForEach(0..<satellites, id: \.self) { n in
                     let a = t * 2.4 + Double(n) * 2 * Double.pi / Double(satellites)
@@ -27,6 +32,8 @@ struct SessionDot: View {
                         .offset(x: CGFloat(cos(a) * 8), y: CGFloat(sin(a) * 8))
                 }
                 Circle().fill(color).frame(width: d, height: d).opacity(opacity)
+                    .scaleEffect(pop)
+                    .offset(x: shake)
             }
             .frame(width: 12, height: 12)
         }

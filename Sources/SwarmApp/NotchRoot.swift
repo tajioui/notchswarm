@@ -5,27 +5,72 @@ import SwarmCore
 struct NotchRoot: View {
     @ObservedObject var model: SwarmModel
     let canvas: CGSize
+    var onPick: (SessionRecord) -> Void = { _ in }
 
     var body: some View {
         let o = model.overview
+        let notch = model.notchLocal
+        let under = model.underSize
+        let island = under ?? model.notch
         ZStack(alignment: .topLeading) {
-            if model.placement == .beside, let slot = model.slotLocal {
-                BesideIsland(notch: model.notchLocal, slot: slot) {
-                    DotRow(overview: o, orbit: true, heat: model.prefs.heat)
-                }
-                .opacity(o.visible ? 1 : 0)
-            } else {
-                UnderStrip(notch: model.notch, width: DotRow.width(o, orbit: true), height: 22) {
-                    DotRow(overview: o, orbit: true, heat: model.prefs.heat)
-                }
-                .opacity(o.visible ? (model.faded ? 0.15 : 1) : 0)
-                .scaleEffect(o.visible ? 1 : 0.92, anchor: .top)
-                .frame(width: canvas.width, alignment: .top)
+            if model.look == .glow && o.visible {
+                GlowLook(phase: o.top, size: island, band: model.notch)
+                    .frame(width: island.width + 16)
+                    .offset(x: notch.midX - (island.width + 16) / 2)
+                    .transition(.opacity)
             }
+            if model.placement == .beside, let slot = model.slotLocal, model.look != .glow, o.visible {
+                BesideIsland(notch: notch, slot: slot) {
+                    LookRow(look: model.look, overview: o, heat: model.prefs.heat, react: model.prefs.ripple)
+                }
+                .transition(.opacity)
+            }
+            if let under {
+                UnderIsland(model: model, size: under, onPick: onPick)
+                    .opacity(model.faded && !model.peekOpen ? 0.15 : 1)
+                    .offset(x: notch.midX - under.width / 2 - 6)
+                    .transition(.scale(scale: 0.92, anchor: .top).combined(with: .opacity))
+            }
+        }
+        .overlayPreferenceValue(DotAnchorKey.self) { anchors in
+            EffectsLayer(effects: model.effects, anchors: anchors,
+                         fallback: CGPoint(x: notch.midX, y: island.height - max(model.lookRowHeight, 12) / 2))
         }
         .frame(width: canvas.width, height: canvas.height, alignment: .topLeading)
         .animation(Theme.spring, value: o)
+        .animation(Theme.spring, value: model.banner)
+        .animation(Theme.spring, value: model.peekOpen)
+        .animation(Theme.spring, value: model.look)
         .animation(.easeOut(duration: 0.2), value: model.faded)
         .animation(Theme.spring, value: model.placement)
+    }
+}
+
+/// The black shape hanging from the notch: banner, look row, or the peek list.
+struct UnderIsland: View {
+    @ObservedObject var model: SwarmModel
+    let size: CGSize
+    var onPick: (SessionRecord) -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Color.clear.frame(height: model.notch.height)
+            if model.peekOpen {
+                PeekList(overview: model.overview, onPick: onPick).transition(.opacity)
+            } else {
+                if model.showBanner, let b = model.banner {
+                    BannerRow(banner: b).frame(height: SwarmModel.bannerHeight).transition(.opacity)
+                }
+                if model.lookRowHeight > 0 {
+                    LookRow(look: model.look, overview: model.overview, heat: model.prefs.heat, spread: true,
+                            react: model.prefs.ripple)
+                        .frame(width: size.width, height: model.lookRowHeight)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(width: size.width + 12, height: size.height, alignment: .top)
+        .background(IslandShape(band: model.notch, bottom: model.peekOpen ? 18 : (model.showBanner ? 14 : 10)).fill(Color.black))
+        .clipped()
     }
 }

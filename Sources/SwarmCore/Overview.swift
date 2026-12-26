@@ -38,7 +38,8 @@ public struct Overview: Equatable, Sendable {
     public var top: Phase
     /// Sessions that didn't fit.
     public var overflow: Int
-    private var all: [SessionRecord]
+    /// Every session, shown or not, in creation order, phases already faded.
+    public private(set) var all: [SessionRecord]
 
     public static let empty = Overview(records: [], now: Date())
 
