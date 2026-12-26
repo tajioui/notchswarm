@@ -17,7 +17,7 @@ func session(_ id: String, _ phase: Phase, since: Date = t0, created: Date = t0)
 @Test func invisibleWhenAllIdle() {
     #expect(!Overview(records: [session("a", .idle), session("b", .done)], now: t0.addingTimeInterval(9)).visible)
     let o = Overview(records: [session("a", .idle), session("b", .thinking)], now: t0)
-    #expect(o.visible && o.sessions.count == 2)
+    #expect(o.visible && o.sessions.map(\.sessionID) == ["b"] && o.all.count == 2)
 }
 
 @Test func countsAndTop() {
@@ -44,9 +44,9 @@ func session(_ id: String, _ phase: Phase, since: Date = t0, created: Date = t0)
 }
 
 @Test func needsYouNeverHiddenByOverflow() {
-    var records = (0..<10).map { session("s\($0)", .idle, created: t0.addingTimeInterval(Double($0))) }
+    var records = (0..<10).map { session("s\($0)", .thinking, created: t0.addingTimeInterval(Double($0))) }
     records.append(session("late", .needsYou, created: t0.addingTimeInterval(100)))
     let o = Overview(records: records, now: t0)
     #expect(o.sessions.contains { $0.sessionID == "late" })
-    #expect(o.sessions.count == 8)
+    #expect(o.sessions.count == 8 && o.overflow == 3)
 }

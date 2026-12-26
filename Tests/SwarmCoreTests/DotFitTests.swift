@@ -27,15 +27,28 @@ import Testing
     #expect(fitDots(total: 1, width: 20, minGap: 8, maxGap: 12).count == 1)
 }
 
-@Test func overviewLimitKeepsTheMostUrgent() {
-    var records: [SessionRecord] = []
-    for i in 0..<5 {
+func records(_ phases: [Phase]) -> [SessionRecord] {
+    phases.enumerated().map { i, phase in
         var r = SessionRecord(agent: .claude, sessionID: "s\(i)", project: "p\(i)", created: t0.addingTimeInterval(Double(i)),
                               since: t0, updated: t0)
-        r.phase = i == 4 ? .needsYou : (i == 1 ? .tool : .idle)
-        records.append(r)
+        r.phase = phase
+        return r
     }
-    let o = Overview(records: records, now: t0, limit: 3)
+}
+
+@Test func overviewLimitKeepsTheMostUrgent() {
+    let o = Overview(records: records([.thinking, .tool, .idle, .thinking, .needsYou]), now: t0, limit: 3)
     #expect(o.sessions.map(\.sessionID) == ["s0", "s1", "s4"])
-    #expect(o.overflow == 2 && o.all.count == 5)
+    #expect(o.overflow == 1 && o.all.count == 5)
+}
+
+@Test func idleSessionsLeaveTheRow() {
+    let o = Overview(records: records([.idle, .tool, .idle, .needsYou, .idle]), now: t0)
+    #expect(o.sessions.map(\.sessionID) == ["s1", "s3"])
+    #expect(o.overflow == 0 && o.all.count == 5 && o.active == 2)
+    // A finished session stays while it settles, then leaves with the idle ones.
+    var done = records([.done])
+    done[0].since = t0
+    #expect(Overview(records: done, now: t0.addingTimeInterval(2)).sessions.count == 1)
+    #expect(Overview(records: done, now: t0.addingTimeInterval(60)).sessions.isEmpty)
 }

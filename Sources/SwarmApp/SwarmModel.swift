@@ -134,7 +134,8 @@ final class SwarmModel: ObservableObject {
     }
     /// What the looks draw: the real sessions, or the picker's fake ones when nothing is running.
     var shown: Overview { pickerOpen && !overview.visible ? tileOverview : overview }
-    var peekOpen: Bool { hovering && prefs.peek && overview.visible && !pickerOpen && !cardOpen }
+    /// The hover list opens whenever sessions exist, idle ones included (they have no dot at rest).
+    var peekOpen: Bool { hovering && prefs.peek && !overview.all.isEmpty && !pickerOpen && !cardOpen }
     var showBanner: Bool { prefs.dropDown && banner != nil && !peekOpen && !pickerOpen && !cardOpen }
 
     /// Height of the look's own row below the notch (Under placement), 0 when it has none.
@@ -188,8 +189,8 @@ final class SwarmModel: ObservableObject {
         if pickerOpen {
             return CGSize(width: PickerCard.width, height: notch.height + lookRowHeight + PickerCard.height)
         }
-        guard overview.visible else { return nil }
         if peekOpen { return CGSize(width: max(notch.width, PeekList.width), height: notch.height + peekHeight) }
+        guard overview.visible else { return nil }
         let rows = lookRowHeight + (showBanner ? Self.bannerHeight : 0)
         guard rows > 0 else { return nil }
         let width = max(notch.width, lookRowHeight > 0 ? lookRowWidth : 0, showBanner ? 300 : 0)
@@ -202,9 +203,10 @@ final class SwarmModel: ObservableObject {
         // Sessions that haven't sent a hook event yet (e.g. idle since before Connect) still get a dot.
         let placeholders = discoveredRecords(scanned, known: loadedRecords, firstSeen: firstSeen, now: Date())
         let all = demo ? demoSim.records : loadedRecords + placeholders
-        let fit = dotFit(total: all.count)
+        let now = Date()
+        let fit = dotFit(total: all.filter { displayPhase($0, now: now) != .idle }.count)
         if CGFloat(fit.gap) != dotGap { dotGap = CGFloat(fit.gap) }
-        let next = Overview(records: all, now: Date(), limit: fit.count)
+        let next = Overview(records: all, now: now, limit: fit.count)
         if loaded { react(to: moments(from: overview, to: next)) }
         loaded = true
         if let b = banner, !next.isWaiting(key: b.key) { banner = nil }

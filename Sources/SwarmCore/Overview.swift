@@ -29,14 +29,17 @@ public func displayPhase(_ r: SessionRecord, now: Date) -> Phase {
 public struct Overview: Equatable, Sendable {
     public static let maxDots = 8
 
-    /// Shown sessions (at most `maxDots`) in creation order, phases already faded.
+    /// Shown sessions: the ones that aren't idle (at most `limit`), in creation order, phases already faded.
+    /// Idle sessions stay in `all` (the hover list) but leave the notch.
     public var sessions: [SessionRecord]
     public var visible: Bool
     public var working: Int
     public var needsYou: Int
     public var done: Int
     public var top: Phase
-    /// Sessions that didn't fit.
+    /// Sessions that aren't idle.
+    public var active: Int
+    /// Active sessions that didn't fit.
     public var overflow: Int
     /// Every session, shown or not, in creation order, phases already faded.
     public private(set) var all: [SessionRecord]
@@ -53,11 +56,13 @@ public struct Overview: Equatable, Sendable {
         let byCreation = faded.sorted { ($0.created, $0.sessionID) < ($1.created, $1.sessionID) }
         // Keep the most urgent sessions when there are too many, then show them in creation order.
         let kept = Set(byCreation.enumerated()
+            .filter { $0.element.phase != .idle }
             .sorted { ($0.element.phase.rank, -$0.offset) > ($1.element.phase.rank, -$1.offset) }
             .prefix(max(0, min(limit, Self.maxDots))).map(\.offset))
         all = byCreation
         sessions = byCreation.enumerated().filter { kept.contains($0.offset) }.map(\.element)
-        overflow = byCreation.count - sessions.count
+        active = byCreation.filter { $0.phase != .idle }.count
+        overflow = active - sessions.count
         visible = faded.contains { $0.phase != .idle }
         working = faded.filter { $0.phase.isWorking }.count
         needsYou = faded.filter { $0.phase == .needsYou }.count

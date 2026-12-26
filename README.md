@@ -4,7 +4,7 @@ Your Claude Code, Codex and Antigravity sessions, on the MacBook notch.
 
 ![Swarm on the notch: three sessions, one asks for permission, two finish](docs/swarm.gif)
 
-One dot per session. Subagents orbit the session that started them, coloured by type: Explore blue, Plan orange, general-purpose aqua, any other type grey. You see at a glance which session needs you, without switching windows.
+One dot per session that's doing something. Subagents orbit the session that started them, coloured by type: Explore blue, Plan orange, general-purpose aqua, any other type grey. You see at a glance which session needs you, without switching windows.
 
 | Colour | Means |
 |---|---|
@@ -13,9 +13,10 @@ One dot per session. Subagents orbit the session that started them, coloured by 
 | amber | needs you (permission or a question) |
 | green, one ring | done |
 | red, one ring | failed |
-| grey | idle |
 
-- **Hover the notch** to see every session: folder, agent, what it's doing, for how long, subagents, and tokens per minute.
+A session waiting for your next prompt is idle: it has no dot, and when every session is idle the notch is plain black. Under the notch, the dots move closer when many sessions work at once, so the row never grows wider than the notch; any that still don't fit show as "+N".
+
+- **Hover the notch** to see every session, idle ones included: folder, agent, what it's doing, for how long, subagents, and tokens per minute.
 - **Flow** (the second tab when you hover) shows where your tokens went in the last hour or 24 hours: projects on top, the agents under them (Claude, its subagent types, Codex, Antigravity), the models at the bottom. Point at a block for its numbers. Fresh tokens by default; "+ cache" adds cache reads and writes.
 - **Click** a row, or the notch itself, to jump to that session's terminal. Ghostty gets the exact tab, Terminal and iTerm2 should too (less tested). Other apps come to the front.
 - **Right-click** the notch to pick a look (Swarm, Pips, Ears, Glow) and the moments: drop down when a session needs you, ripple when done, waiting heat, peek, click to jump.
@@ -42,7 +43,7 @@ Swarm shows a few demo sessions, then asks to connect the agents it found. Conne
 
 Undo removes exactly those entries. Codex asks once to trust new hooks: type `/hooks` in Codex and trust `swarm-hook`.
 
-Sessions that were already running show up right away as grey idle dots: Swarm finds every `claude`, `codex` and `antigravity` program running in a terminal. A dot gets its live state with the session's first hook event. Claude Code picked up new hooks in running sessions in our tests; for Codex and Antigravity, start a new session if a dot stays grey while it works.
+Sessions that were already running show up in the hover list right away, as idle: Swarm finds every `claude`, `codex` and `antigravity` program running in a terminal. A session gets its live state with its first hook event. Claude Code and Antigravity picked up new hooks in running sessions in our tests; for Codex, start a new session if one stays idle while it works.
 
 Antigravity's hooks have no permission or session-end event, so its sessions never turn amber, and they leave the notch when `agy` exits.
 
