@@ -36,3 +36,9 @@ func view(_ records: SessionRecord..., at now: Date = t0) -> Overview { Overview
     #expect(moments(from: view(session("a", .thinking)), to: view(session("a", .tool))).isEmpty)
     #expect(moments(from: view(session("a", .needsYou)), to: view(session("a", .thinking))).isEmpty)
 }
+
+@Test func isWaitingFollowsThePhase() {
+    #expect(view(session("a", .needsYou)).isWaiting(key: "claude-a"))
+    #expect(!view(session("a", .tool)).isWaiting(key: "claude-a"))
+    #expect(!view().isWaiting(key: "claude-a"))
+}

@@ -44,3 +44,10 @@ public func moments(from old: Overview, to new: Overview) -> [Moment] {
         }
     }
 }
+
+extension Overview {
+    /// True while the session still waits on the person; a drop-down about it is stale otherwise.
+    public func isWaiting(key: String) -> Bool {
+        all.contains { $0.key == key && $0.phase == .needsYou }
+    }
+}

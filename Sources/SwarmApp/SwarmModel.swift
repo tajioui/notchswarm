@@ -165,6 +165,7 @@ final class SwarmModel: ObservableObject {
         let next = Overview(records: records, now: Date())
         if loaded { react(to: moments(from: overview, to: next)) }
         loaded = true
+        if let b = banner, !next.isWaiting(key: b.key) { banner = nil }
         if next != overview { overview = next }
     }
 
