@@ -25,7 +25,7 @@ public enum HookInstaller {
     }
 
     /// Where each agent keeps its user-level hooks.
-    public static func configURL(for agent: Agent, home: URL = FileManager.default.homeDirectoryForCurrentUser) -> URL {
+    public static func configURL(for agent: Agent, home: URL = Paths.home) -> URL {
         switch agent {
         case .claude: home.appendingPathComponent(".claude/settings.json")
         case .codex: home.appendingPathComponent(".codex/hooks.json")
@@ -99,7 +99,8 @@ public enum HookInstaller {
         return hooks.values.contains { ($0 as? [Any])?.contains(where: groupHasOurs) == true }
     }
 
-    /// Backs up the existing file, then adds Swarm's hooks. Returns the backup, or nil when the file was created.
+    /// Backs up the existing file, then adds Swarm's hooks. Returns the backup, or nil when the file was created
+    /// or already had them.
     @discardableResult
     public static func install(agent: Agent, configURL: URL, hookPath: String) throws -> URL? {
         let file = configURL.resolvingSymlinksInPath()
@@ -110,6 +111,8 @@ public enum HookInstaller {
         }
         let original = try Data(contentsOf: file)
         let updated = try merged(original, agent: agent, hookPath: hookPath)
+        // Already connected: nothing to change, nothing to back up.
+        if NSDictionary(dictionary: try parse(updated)) == NSDictionary(dictionary: try parse(original)) { return nil }
         let stamp = DateFormatter()
         stamp.dateFormat = "yyyyMMdd-HHmmss"
         stamp.locale = Locale(identifier: "en_US_POSIX")
@@ -125,5 +128,21 @@ public enum HookInstaller {
         let file = configURL.resolvingSymlinksInPath()
         guard let original = try? Data(contentsOf: file) else { return }
         try removed(original).write(to: file, options: .atomic)
+    }
+}
+
+extension HookInstaller {
+    /// What Connect adds, shown before anything is written: the one group and the events it goes under.
+    public static func preview(agent: Agent, hookPath: String) -> String {
+        let group: [String: Any] = ["matcher": "*", "hooks": [
+            ["type": "command", "command": command(hookPath: hookPath, agent: agent), "timeout": 5] as [String: Any],
+        ]]
+        let json = (try? JSONSerialization.data(withJSONObject: group, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]))
+            .flatMap { String(data: $0, encoding: .utf8) } ?? ""
+        return json + "\n\nadded once under each of: " + events(for: agent).joined(separator: ", ")
+    }
+
+    public static func isInstalled(configURL: URL) -> Bool {
+        (try? Data(contentsOf: configURL.resolvingSymlinksInPath())).map(isInstalled) ?? false
     }
 }

@@ -29,7 +29,7 @@ struct NotchRoot: View {
             }
             if let under {
                 UnderIsland(model: model, size: under, onPick: onPick, onQuit: onQuit)
-                    .opacity(model.faded && !model.peekOpen && !model.pickerOpen ? 0.15 : 1)
+                    .opacity(model.faded && !model.peekOpen && !model.pickerOpen && !model.cardOpen ? 0.15 : 1)
                     .offset(x: notch.midX - under.width / 2 - 6)
                     .transition(.scale(scale: 0.92, anchor: .top).combined(with: .opacity))
             }
@@ -55,6 +55,8 @@ struct NotchRoot: View {
         .animation(Theme.spring, value: model.banner)
         .animation(Theme.spring, value: model.peekOpen)
         .animation(Theme.spring, value: model.pickerOpen)
+        .animation(Theme.spring, value: model.onboarding)
+        .animation(Theme.spring, value: model.showWhatAdds)
         .animation(Theme.spring, value: model.look)
         .animation(.easeOut(duration: 0.2), value: model.faded)
         .animation(Theme.spring, value: model.placement)
@@ -71,7 +73,13 @@ struct UnderIsland: View {
     var body: some View {
         VStack(spacing: 0) {
             Color.clear.frame(height: model.notch.height)
-            if model.pickerOpen {
+            if model.cardOpen {
+                if model.lookRowHeight > 0 {
+                    LookRow(look: model.look, overview: model.shown, heat: model.prefs.heat, spread: true, react: false)
+                        .frame(width: size.width, height: model.lookRowHeight)
+                }
+                OnboardingCard(model: model).transition(.opacity)
+            } else if model.pickerOpen {
                 if model.lookRowHeight > 0 {
                     LookRow(look: model.look, overview: model.shown, heat: model.prefs.heat, spread: true, react: false)
                         .frame(width: size.width, height: model.lookRowHeight)
@@ -94,7 +102,7 @@ struct UnderIsland: View {
             Spacer(minLength: 0)
         }
         .frame(width: size.width + 12, height: size.height, alignment: .top)
-        .background(IslandShape(band: model.notch, bottom: model.peekOpen || model.pickerOpen ? 18 : (model.showBanner ? 14 : 10))
+        .background(IslandShape(band: model.notch, bottom: model.peekOpen || model.pickerOpen || model.cardOpen ? 18 : (model.showBanner ? 14 : 10))
             .fill(Color.black))
         .clipped()
     }

@@ -24,14 +24,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self.jump(to: r)
             },
             onQuit: { NSApp.terminate(nil) }))
-        host.onRightClick = { [weak self] in self?.model.pickerOpen.toggle() }
+        host.onRightClick = { [weak self] in
+            guard let self, !self.model.cardOpen else { return }
+            self.model.pickerOpen.toggle()
+            if self.model.pickerOpen { self.model.refreshConnected() }
+        }
         panel.contentView = host
         NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             MainActor.assumeIsolated { if self?.model.pickerOpen == true { self?.model.pickerOpen = false } }
         }
         place()
         panel.orderFrontRegardless()
+        _ = try? Connector.refreshHook()
+        model.refreshConnected()
         model.watch()
+        if !model.prefs.onboarded { model.startOnboarding() }
         timers.append(Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.model.tick()
@@ -119,7 +126,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             islandRect = CGRect(x: info.rect.midX - under.width / 2 - 6, y: info.rect.maxY - under.height,
                                 width: under.width + 12, height: under.height + 2)
         }
-        let inPeek = (model.peekOpen || model.pickerOpen) && islandRect?.insetBy(dx: -8, dy: -8).contains(p) == true
+        let inPeek = (model.peekOpen || model.pickerOpen || model.cardOpen) && islandRect?.insetBy(dx: -8, dy: -8).contains(p) == true
         let hover = inBand || inPeek
         if hover != model.hovering { model.hovering = hover }
         if panel.ignoresMouseEvents == hover { panel.ignoresMouseEvents = !hover }
@@ -127,7 +134,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if local != model.pointer { model.pointer = local }
 
         var near = false
-        if let islandRect, islandRect.height > info.rect.height + 2, !hover, !model.pickerOpen {
+        if let islandRect, islandRect.height > info.rect.height + 2, !hover, !model.pickerOpen, !model.cardOpen {
             let rows = CGRect(x: islandRect.minX, y: islandRect.minY, width: islandRect.width,
                               height: islandRect.height - info.rect.height - 2)
             near = p.y < info.rect.minY && rows.insetBy(dx: -48, dy: -48).contains(p)

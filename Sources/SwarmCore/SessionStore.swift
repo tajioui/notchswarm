@@ -13,9 +13,7 @@ public struct SessionStore: Sendable {
         if let dir = ProcessInfo.processInfo.environment["SWARM_STATE_DIR"], !dir.isEmpty {
             return SessionStore(directory: URL(fileURLWithPath: dir, isDirectory: true))
         }
-        let support = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/Swarm/sessions", isDirectory: true)
-        return SessionStore(directory: support)
+        return SessionStore(directory: Paths.support.appendingPathComponent("sessions", isDirectory: true))
     }
 
     static let encoder: JSONEncoder = {

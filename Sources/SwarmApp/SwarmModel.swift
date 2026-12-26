@@ -53,6 +53,10 @@ final class SwarmModel: ObservableObject {
     }
     /// Fake sessions for the picker's tiles and preview when nothing is running.
     @Published var tileOverview: Overview = .empty
+    @Published var onboarding: OnboardingStep?
+    @Published var showWhatAdds = false
+    @Published var connectError: String?
+    @Published var connected: [Agent: Bool] = [:]
     @Published var banner: Banner?
     @Published var effects: [Effect] = []
 
@@ -72,16 +76,46 @@ final class SwarmModel: ObservableObject {
     }
 
     var look: Look { previewLook ?? prefs.look }
+    var cardOpen: Bool { onboarding == .ask || onboarding == .connected }
+
+    func refreshConnected() { connected = Connector.status() }
+
+    /// First run: demo for a few seconds, then the card.
+    func startOnboarding() {
+        onboarding = .demo
+        demo = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+            MainActor.assumeIsolated { if self?.onboarding == .demo { self?.onboarding = .ask } }
+        }
+    }
+
+    func connectAll() {
+        connectError = Connector.connect(AgentDetection.detected())
+        refreshConnected()
+        if connectError == nil { onboarding = .connected; showWhatAdds = false }
+    }
+
+    func disconnectAll() {
+        connectError = Connector.disconnect(AgentDetection.detected())
+        refreshConnected()
+        onboarding = .ask
+    }
+
+    func finishOnboarding() {
+        onboarding = nil
+        demo = false
+        prefs.onboarded = true
+    }
     /// What the looks draw: the real sessions, or the picker's fake ones when nothing is running.
     var shown: Overview { pickerOpen && !overview.visible ? tileOverview : overview }
-    var peekOpen: Bool { hovering && prefs.peek && overview.visible && !pickerOpen }
-    var showBanner: Bool { prefs.dropDown && banner != nil && !peekOpen && !pickerOpen }
+    var peekOpen: Bool { hovering && prefs.peek && overview.visible && !pickerOpen && !cardOpen }
+    var showBanner: Bool { prefs.dropDown && banner != nil && !peekOpen && !pickerOpen && !cardOpen }
 
     /// Height of the look's own row below the notch (Under placement), 0 when it has none.
     var lookRowHeight: CGFloat {
         guard placement == .under else { return 0 }
         // In the picker the preview row keeps one height so the card doesn't jump between tiles.
-        if pickerOpen { return 22 }
+        if pickerOpen || cardOpen { return 22 }
         switch look {
         case .swarm: return 22
         case .pips: return 14
@@ -112,6 +146,9 @@ final class SwarmModel: ObservableObject {
 
     /// The black island below the notch, without its shoulders; nil when nothing hangs below the notch.
     var underSize: CGSize? {
+        if cardOpen {
+            return CGSize(width: OnboardingCard.width, height: notch.height + lookRowHeight + OnboardingCard.height(self))
+        }
         if pickerOpen {
             return CGSize(width: PickerCard.width, height: notch.height + lookRowHeight + PickerCard.height)
         }

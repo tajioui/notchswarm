@@ -7,7 +7,7 @@ struct PickerCard: View {
     var onQuit: () -> Void = {}
 
     static let width: CGFloat = 452
-    static let height: CGFloat = 292
+    static let height: CGFloat = 318
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -38,6 +38,10 @@ struct PickerCard: View {
                 .frame(width: 210)
                 Text(model.placement == .beside ? "beside the notch" : "under the notch")
                     .foregroundColor(.white.opacity(0.4))
+            }
+            AgentsRow(model: model)
+            if let error = model.connectError {
+                Text(error).foregroundColor(Theme.color(.failed)).lineLimit(1)
             }
             HStack(spacing: 16) {
                 Toggle("Open at login", isOn: $model.prefs.launchAtLogin)

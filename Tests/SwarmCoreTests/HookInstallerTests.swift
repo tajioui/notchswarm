@@ -106,3 +106,13 @@ func tempFolder() -> URL {
     #expect(HookInstaller.command(hookPath: "/a b/swarm-hook", agent: .codex) == "'/a b/swarm-hook' --agent codex")
     #expect(HookInstaller.command(hookPath: "/it's/swarm-hook", agent: .claude) == "'/it'\\''s/swarm-hook' --agent claude")
 }
+
+@Test func installTwiceWritesOneBackup() throws {
+    let dir = tempFolder()
+    let file = dir.appendingPathComponent("settings.json")
+    try fixture("claude-settings").write(to: file)
+    #expect(try HookInstaller.install(agent: .claude, configURL: file, hookPath: hookPath) != nil)
+    #expect(try HookInstaller.install(agent: .claude, configURL: file, hookPath: hookPath) == nil)
+    let backups = try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { $0.contains("swarm-backup") }
+    #expect(backups.count == 1)
+}
