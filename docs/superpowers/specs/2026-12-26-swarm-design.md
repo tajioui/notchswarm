@@ -71,7 +71,7 @@ Colours: thinking violet, tool indigo, needs you amber, done green, failed red, 
 ## Placement: never cover what you need
 
 - The notch has no pixels; everything draws beside it or below it.
-- **Beside:** Swarm adds an invisible menu bar item. macOS places new items closest to the notch, so it pushes other icons aside. Swarm draws a black extension of the notch into that slot. If the bar is full, macOS hides the item; Swarm notices and uses Under.
+- **Beside:** Swarm adds an invisible menu bar item. macOS places it in the free space next to the notch (it can't push other icons). When the item lies fully right of the notch, that space is Swarm's and it draws a black extension of the notch there. If the bar is full, or a menu bar manager hides the item, Swarm removes it and uses Under.
 - Left of the notch: app menus can't be pushed, so nothing lives there at rest.
 - **Under:** a slim strip below the notch over the top edge of windows. Clicks pass through; it fades to 15 % when the pointer comes within 48 pt.
 - Drop-downs and the hover panel are brief or hover-only.
