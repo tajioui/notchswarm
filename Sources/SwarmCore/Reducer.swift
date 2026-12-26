@@ -1,0 +1,81 @@
+import Foundation
+
+/// Notification kinds that mean the agent is waiting on the person.
+let needsYouNotifications: Set<String> = ["permission_prompt", "elicitation_dialog", "agent_needs_input"]
+
+func needsYou(_ event: HookEvent) -> Bool {
+    event.name == "PermissionRequest"
+        || (event.name == "Notification" && needsYouNotifications.contains(event.notificationType ?? ""))
+}
+
+func projectName(_ cwd: String?) -> String {
+    guard let cwd, !cwd.isEmpty else { return "?" }
+    let name = URL(fileURLWithPath: cwd).lastPathComponent
+    return name.isEmpty || name == "/" ? "?" : name
+}
+
+/// Applies one hook event to a session. Returns nil when the session should be removed.
+public func reduce(_ record: SessionRecord?, _ event: HookEvent, now: Date) -> SessionRecord? {
+    if event.name == "SessionEnd" { return nil }
+    var r = record ?? SessionRecord(agent: event.agent, sessionID: event.sessionID, project: projectName(event.cwd),
+                                    created: now, since: now, updated: now)
+    r.updated = now
+    if r.project == "?" { r.project = projectName(event.cwd) }
+
+    func set(_ phase: Phase) {
+        if r.phase != phase {
+            r.phase = phase
+            r.since = now
+        }
+    }
+
+    // Events fired inside a subagent only move the orbit, except when they ask for the person.
+    if let id = event.agentID, event.name != "SubagentStart", event.name != "SubagentStop" {
+        if !r.subagents.contains(id) { r.subagents = (r.subagents + [id]).sorted() }
+        if needsYou(event) {
+            set(.needsYou)
+        } else if r.phase == .needsYou {
+            set(.thinking)
+        }
+        return r
+    }
+
+    switch event.name {
+    case "SessionStart":
+        set(.idle)
+        r.subagents = []
+    case "UserPromptSubmit":
+        set(.thinking)
+        r.tool = nil
+        r.failures = 0
+    case "PreToolUse":
+        set(.tool)
+        r.tool = event.toolName
+    case "PostToolUse":
+        set(.thinking)
+        r.failures = 0
+    case "PostToolUseFailure":
+        r.failures += 1
+        set(r.failures >= 3 ? .failed : .thinking)
+    case "PermissionRequest", "Notification":
+        if needsYou(event) { set(.needsYou) }
+    case "SubagentStart":
+        if let id = event.agentID, !r.subagents.contains(id) { r.subagents = (r.subagents + [id]).sorted() }
+        if r.phase == .idle { set(.thinking) }
+    case "SubagentStop":
+        r.subagents.removeAll { $0 == event.agentID }
+    case "Stop":
+        set(.done)
+        r.subagents = []
+    case "StopFailure":
+        set(.failed)
+    case "Interrupt":
+        set(.idle)
+    case "PreCompact":
+        set(.thinking)
+        r.tool = "compacting"
+    default:
+        break
+    }
+    return r
+}

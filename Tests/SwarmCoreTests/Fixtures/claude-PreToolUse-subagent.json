@@ -1,0 +1,1 @@
+{"session_id":"s1","transcript_path":"/tmp/t.jsonl","cwd":"/Users/someone/code/stamm","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"rm -rf secret"},"tool_use_id":"u1","agent_id":"a433","agent_type":"Explore"}

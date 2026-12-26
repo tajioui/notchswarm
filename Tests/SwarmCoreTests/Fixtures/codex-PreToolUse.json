@@ -1,0 +1,1 @@
+{"session_id":"c9","turn_id":"t1","transcript_path":null,"cwd":"/Users/someone/code/tour","hook_event_name":"PreToolUse","model":"gpt","permission_mode":"default","tool_name":"Bash","tool_input":{"command":"ls"},"tool_use_id":"u2"}
