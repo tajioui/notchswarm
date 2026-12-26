@@ -42,6 +42,8 @@ Swarm shows a few demo sessions, then asks to connect the agents it found. Conne
 
 Undo removes exactly those entries. Codex asks once to trust new hooks: type `/hooks` in Codex and trust `swarm-hook`.
 
+Sessions that were already running show up right away as grey idle dots: Swarm finds every `claude`, `codex` and `antigravity` program running in a terminal. A dot gets its live state with the session's first hook event. Claude Code picked up new hooks in running sessions in our tests; for Codex and Antigravity, start a new session if a dot stays grey while it works.
+
 Antigravity's hooks have no permission or session-end event, so its sessions never turn amber, and they leave the notch when `agy` exits.
 
 ## Privacy
@@ -49,6 +51,7 @@ Antigravity's hooks have no permission or session-end event, so its sessions nev
 - The agent hands the hook the whole event. The hook keeps only the session id, event name, tool name, subagent type, folder name, terminal tty, terminal app and where the agent keeps its transcript. Prompts, tool input and tool output are never written anywhere.
 - It writes one small file per session to `~/Library/Application Support/Swarm/sessions/` and deletes it when the session ends.
 - For token counts, the app reads each agent's own transcript. Transcripts contain your prompts and replies; Swarm keeps only token numbers, model names and times from them, as per-minute totals for 24 hours in `~/Library/Application Support/Swarm/tokens.json`.
+- To find sessions that haven't sent an event yet, the app looks at running programs named `claude`, `codex` or `antigravity` and reads only their terminal, start time and the name of their working folder.
 - Nothing is sent anywhere. No network, no analytics, no API keys.
 - The hook prints nothing (for Antigravity it prints `{}`, which means "no decision"), always exits 0 and never changes a permission decision. It takes about 6 ms on an M-series Mac.
 

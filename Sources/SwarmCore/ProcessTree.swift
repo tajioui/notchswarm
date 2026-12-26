@@ -25,9 +25,7 @@ public enum ProcessTree {
             var size = MemoryLayout<kinfo_proc>.stride
             var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, current]
             guard sysctl(&mib, 4, &info, &size, nil, 0) == 0, size > 0 else { break }
-            var buffer = [CChar](repeating: 0, count: 4096)
-            let length = proc_pidpath(current, &buffer, UInt32(buffer.count))
-            let path = length > 0 ? String(cString: buffer) : ""
+            let path = executablePath(current, info: info)
             var tty: String?
             let dev = info.kp_eproc.e_tdev
             if dev != -1, let name = devname(dev, S_IFCHR) {
@@ -39,6 +37,20 @@ public enum ProcessTree {
             current = parent
         }
         return links
+    }
+
+    /// The executable's path; when the binary was replaced while running (e.g. a self-update) the kernel has no
+    /// path any more, so the process's short command name stands in.
+    static func executablePath(_ pid: Int32, info: kinfo_proc? = nil) -> String {
+        var buffer = [CChar](repeating: 0, count: 4096)
+        if proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 { return String(cString: buffer) }
+        var k = info ?? kinfo_proc()
+        if info == nil {
+            var size = MemoryLayout<kinfo_proc>.stride
+            var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
+            guard sysctl(&mib, 4, &k, &size, nil, 0) == 0, size > 0 else { return "" }
+        }
+        return withUnsafeBytes(of: k.kp_proc.p_comm) { String(cString: $0.baseAddress!.assumingMemoryBound(to: CChar.self)) }
     }
 
     /// The agent process, its terminal, and the outermost app bundle above it.

@@ -82,6 +82,9 @@ final class SwarmModel: ObservableObject {
     lazy var tokens = TokenWorker(file: store.directory.deletingLastPathComponent().appendingPathComponent("tokens.json"))
     private var ledger = TokenLedger()
     private var records: [SessionRecord] = []
+    /// Agent processes found by the last scan, and when each was first seen.
+    private var scanned: [AgentProcess] = []
+    private var firstSeen: [Int32: Date] = [:]
     private var lastSave = Date()
     private var demoSim = DemoSim()
     private var tileSim = DemoSim()
@@ -186,7 +189,9 @@ final class SwarmModel: ObservableObject {
     func reload() {
         let loadedRecords = store.loadAll()
         self.records = loadedRecords
-        let next = Overview(records: demo ? demoSim.records : loadedRecords, now: Date())
+        // Sessions that haven't sent a hook event yet (e.g. idle since before Connect) still get a dot.
+        let placeholders = discoveredRecords(scanned, known: loadedRecords, firstSeen: firstSeen, now: Date())
+        let next = Overview(records: demo ? demoSim.records : loadedRecords + placeholders, now: Date())
         if loaded { react(to: moments(from: overview, to: next)) }
         loaded = true
         if let b = banner, !next.isWaiting(key: b.key) { banner = nil }
@@ -217,6 +222,7 @@ final class SwarmModel: ObservableObject {
             tileOverview = Overview(records: tileSim.records, now: now)
         }
         if ticks % 5 == 0 { store.prune(isAlive: SessionStore.processExists, now: now) }
+        if ticks % 3 == 1 { scan(now: now) }
         if banner != nil && bannerUntil < now { banner = nil }
         if ticks % 2 == 0 { readTokens(now: now) }
         if effects.contains(where: { now.timeIntervalSince($0.start) > 1.2 }) {
@@ -262,6 +268,14 @@ final class SwarmModel: ObservableObject {
         if next != flow { flow = next }
     }
 
+    /// Finds running agent programs; the ones without a hook record show as idle placeholders.
+    func scan(now: Date = Date()) {
+        scanned = ProcessScan.agents()
+        let pids = Set(scanned.map(\.pid))
+        firstSeen = firstSeen.filter { pids.contains($0.key) }
+        for pid in pids where firstSeen[pid] == nil { firstSeen[pid] = now }
+    }
+
     /// Reloads whenever a session file is added, replaced or removed.
     func watch() {
         try? FileManager.default.createDirectory(at: store.directory, withIntermediateDirectories: true)
@@ -273,6 +287,7 @@ final class SwarmModel: ObservableObject {
         src.setCancelHandler { close(fd) }
         src.resume()
         source = src
+        scan()
         reload()
     }
 }
