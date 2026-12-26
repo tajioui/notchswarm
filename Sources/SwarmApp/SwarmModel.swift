@@ -22,7 +22,13 @@ struct Effect: Identifiable {
 final class SwarmModel: ObservableObject {
     @Published var overview: Overview = .empty
     @Published var prefs: Preferences {
-        didSet { if prefs != oldValue { prefs.save(.standard) } }
+        didSet {
+            guard prefs != oldValue else { return }
+            prefs.save(.standard)
+            if prefs.onboarded, prefs.launchAtLogin != oldValue.launchAtLogin || !oldValue.onboarded {
+                LoginItem.set(prefs.launchAtLogin)
+            }
+        }
     }
     @Published var demo = false {
         didSet { if demo { demoSim = DemoSim() }; reload() }
@@ -37,11 +43,22 @@ final class SwarmModel: ObservableObject {
     /// Under placement: the pointer is close to the strip, so it steps back.
     @Published var faded = false
     @Published var hovering = false
+    /// The pointer in canvas coordinates while it is over something clickable; nil otherwise.
+    @Published var pointer: CGPoint?
+    @Published var pickerOpen = false {
+        didSet {
+            if !pickerOpen { previewLook = nil }
+            if pickerOpen && !oldValue { tileSim = DemoSim(); tileOverview = Overview(records: tileSim.records, now: Date()) }
+        }
+    }
+    /// Fake sessions for the picker's tiles and preview when nothing is running.
+    @Published var tileOverview: Overview = .empty
     @Published var banner: Banner?
     @Published var effects: [Effect] = []
 
     let store = SessionStore.standard
     private var demoSim = DemoSim()
+    private var tileSim = DemoSim()
     private var source: DispatchSourceFileSystemObject?
     private var ticks = 0
     private var loaded = false
@@ -55,12 +72,16 @@ final class SwarmModel: ObservableObject {
     }
 
     var look: Look { previewLook ?? prefs.look }
-    var peekOpen: Bool { hovering && prefs.peek && overview.visible }
-    var showBanner: Bool { prefs.dropDown && banner != nil && !peekOpen }
+    /// What the looks draw: the real sessions, or the picker's fake ones when nothing is running.
+    var shown: Overview { pickerOpen && !overview.visible ? tileOverview : overview }
+    var peekOpen: Bool { hovering && prefs.peek && overview.visible && !pickerOpen }
+    var showBanner: Bool { prefs.dropDown && banner != nil && !peekOpen && !pickerOpen }
 
     /// Height of the look's own row below the notch (Under placement), 0 when it has none.
     var lookRowHeight: CGFloat {
         guard placement == .under else { return 0 }
+        // In the picker the preview row keeps one height so the card doesn't jump between tiles.
+        if pickerOpen { return 22 }
         switch look {
         case .swarm: return 22
         case .pips: return 14
@@ -71,8 +92,8 @@ final class SwarmModel: ObservableObject {
 
     var lookRowWidth: CGFloat {
         switch look {
-        case .swarm: DotRow.width(overview, orbit: true)
-        case .pips: DotRow.width(overview, orbit: false)
+        case .swarm: DotRow.width(shown, orbit: true)
+        case .pips: DotRow.width(shown, orbit: false)
         case .ears: notch.width + 40
         case .glow: 0
         }
@@ -80,10 +101,10 @@ final class SwarmModel: ObservableObject {
 
     /// Width the menu bar slot needs for this look (Beside placement); 0 = no slot.
     var slotWidth: CGFloat {
-        guard overview.visible else { return 0 }
+        guard shown.visible else { return 0 }
         switch look {
-        case .swarm: return max(40, DotRow.width(overview, orbit: true) - 12)
-        case .pips: return max(32, DotRow.width(overview, orbit: false) - 16)
+        case .swarm: return max(40, DotRow.width(shown, orbit: true) - 12)
+        case .pips: return max(32, DotRow.width(shown, orbit: false) - 16)
         case .ears: return 64
         case .glow: return 0
         }
@@ -91,6 +112,9 @@ final class SwarmModel: ObservableObject {
 
     /// The black island below the notch, without its shoulders; nil when nothing hangs below the notch.
     var underSize: CGSize? {
+        if pickerOpen {
+            return CGSize(width: PickerCard.width, height: notch.height + lookRowHeight + PickerCard.height)
+        }
         guard overview.visible else { return nil }
         if peekOpen { return CGSize(width: max(notch.width, PeekList.width), height: notch.height + PeekList.height(overview)) }
         let rows = lookRowHeight + (showBanner ? Self.bannerHeight : 0)
@@ -126,6 +150,10 @@ final class SwarmModel: ObservableObject {
         ticks += 1
         let now = Date()
         if demo { demoSim.step() }
+        if pickerOpen && !overview.visible {
+            tileSim.step(now: now)
+            tileOverview = Overview(records: tileSim.records, now: now)
+        }
         if ticks % 5 == 0 { store.prune(isAlive: SessionStore.processExists, now: now) }
         if banner != nil && bannerUntil < now { banner = nil }
         if effects.contains(where: { now.timeIntervalSince($0.start) > 1.2 }) {

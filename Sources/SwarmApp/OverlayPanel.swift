@@ -19,5 +19,11 @@ final class OverlayPanel: NSPanel {
 }
 
 final class ClickThroughHost<V: View>: NSHostingView<V> {
+    var onRightClick: (() -> Void)?
+
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func rightMouseDown(with event: NSEvent) {
+        if let onRightClick { onRightClick() } else { super.rightMouseDown(with: event) }
+    }
 }

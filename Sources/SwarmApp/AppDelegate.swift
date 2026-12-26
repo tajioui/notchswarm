@@ -14,13 +14,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var lastPreferred: Placement?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        panel.contentView = ClickThroughHost(rootView: NotchRoot(
+        let host = ClickThroughHost(rootView: NotchRoot(
             model: model, canvas: canvas,
             onPick: { [weak self] r in self?.jump(to: r) },
             onNotchClick: { [weak self] in
-                guard let self, let r = self.model.overview.jumpTarget() else { return }
+                guard let self else { return }
+                if self.model.pickerOpen { self.model.pickerOpen = false; return }
+                guard let r = self.model.overview.jumpTarget() else { return }
                 self.jump(to: r)
-            }))
+            },
+            onQuit: { NSApp.terminate(nil) }))
+        host.onRightClick = { [weak self] in self?.model.pickerOpen.toggle() }
+        panel.contentView = host
+        NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            MainActor.assumeIsolated { if self?.model.pickerOpen == true { self?.model.pickerOpen = false } }
+        }
         place()
         panel.orderFrontRegardless()
         model.watch()
@@ -111,13 +119,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             islandRect = CGRect(x: info.rect.midX - under.width / 2 - 6, y: info.rect.maxY - under.height,
                                 width: under.width + 12, height: under.height + 2)
         }
-        let inPeek = model.peekOpen && islandRect?.insetBy(dx: -8, dy: -8).contains(p) == true
+        let inPeek = (model.peekOpen || model.pickerOpen) && islandRect?.insetBy(dx: -8, dy: -8).contains(p) == true
         let hover = inBand || inPeek
         if hover != model.hovering { model.hovering = hover }
         if panel.ignoresMouseEvents == hover { panel.ignoresMouseEvents = !hover }
+        let local: CGPoint? = hover ? CGPoint(x: p.x - panel.frame.minX, y: panel.frame.maxY - p.y) : nil
+        if local != model.pointer { model.pointer = local }
 
         var near = false
-        if let islandRect, islandRect.height > info.rect.height + 2, !hover {
+        if let islandRect, islandRect.height > info.rect.height + 2, !hover, !model.pickerOpen {
             let rows = CGRect(x: islandRect.minX, y: islandRect.minY, width: islandRect.width,
                               height: islandRect.height - info.rect.height - 2)
             near = p.y < info.rect.minY && rows.insetBy(dx: -48, dy: -48).contains(p)

@@ -27,3 +27,24 @@ enum Theme {
 }
 
 func wave(_ t: Double, _ speed: Double) -> Double { 0.5 + 0.5 * sin(t * speed) }
+
+/// Hover that works in a panel that is never active: compares the polled pointer with the view's frame.
+struct PointerHover: ViewModifier {
+    let pointer: CGPoint?
+    let action: (Bool) -> Void
+
+    func body(content: Content) -> some View {
+        content.background(GeometryReader { g in
+            let inside = pointer.map { g.frame(in: .named(canvasSpace)).contains($0) } ?? false
+            Color.clear.onChange(of: inside, initial: true) { _, now in action(now) }
+        })
+    }
+}
+
+let canvasSpace = "swarm-canvas"
+
+extension View {
+    func pointerHover(_ pointer: CGPoint?, _ action: @escaping (Bool) -> Void) -> some View {
+        modifier(PointerHover(pointer: pointer, action: action))
+    }
+}
