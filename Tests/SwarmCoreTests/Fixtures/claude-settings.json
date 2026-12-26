@@ -1,0 +1,9 @@
+{
+  "model": "some-model",
+  "env": { "FOO": "1" },
+  "hooks": {
+    "UserPromptSubmit": [ { "hooks": [ { "type": "command", "command": "date" } ] } ],
+    "Stop": [ { "matcher": "", "hooks": [ { "type": "command", "command": "python3 $HOME/.claude/hooks/say.py" } ] } ]
+  },
+  "enabledPlugins": { "x@y": true }
+}
