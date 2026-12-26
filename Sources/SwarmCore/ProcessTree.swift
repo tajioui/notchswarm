@@ -14,7 +14,7 @@ public struct ProcessLink: Equatable, Sendable {
 }
 
 public enum ProcessTree {
-    static let agentNames: Set<String> = ["claude", "codex"]
+    static let agentNames: Set<String> = ["claude", "codex", "antigravity", "agy"]
 
     /// The process and its ancestors, nearest first, stopping before launchd (max 20).
     public static func chain(from pid: Int32) -> [ProcessLink] {

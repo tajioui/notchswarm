@@ -45,7 +45,7 @@ struct OnboardingCard: View {
             Text("Found on this Mac:").foregroundColor(.white.opacity(0.6))
             ForEach(Agent.allCases, id: \.self) { a in
                 let ok = found.contains(a)
-                Label(a == .claude ? "Claude Code" : "Codex", systemImage: ok ? "checkmark" : "minus")
+                Label(a.productName, systemImage: ok ? "checkmark" : "minus")
                     .foregroundColor(ok ? .white : .white.opacity(0.35))
             }
         }
@@ -108,7 +108,7 @@ struct AgentsRow: View {
                 let on = model.connected[a] == true
                 HStack(spacing: 5) {
                     Circle().fill(on ? Theme.color(.done) : Color.white.opacity(0.3)).frame(width: 6, height: 6)
-                    Text(a == .claude ? "Claude Code" : "Codex")
+                    Text(a.productName)
                     Button(on ? "Disconnect" : "Connect") {
                         model.connectError = on ? Connector.disconnect([a]) : Connector.connect([a])
                         model.refreshConnected()

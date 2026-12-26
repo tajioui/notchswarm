@@ -31,6 +31,11 @@ public func reduce(_ record: SessionRecord?, _ event: HookEvent, now: Date) -> S
 
     // Events fired inside a subagent only move the orbit, except when they ask for the person.
     if let id = event.agentID, event.name != "SubagentStart", event.name != "SubagentStop" {
+        // Antigravity has no SubagentStop: a subagent conversation's own Stop ends its orbit.
+        if event.name == "Stop" {
+            r.subagents.removeAll { $0 == id }
+            return r
+        }
         if !r.subagents.contains(id) { r.subagents = (r.subagents + [id]).sorted() }
         if needsYou(event) {
             set(.needsYou)
@@ -51,10 +56,10 @@ public func reduce(_ record: SessionRecord?, _ event: HookEvent, now: Date) -> S
     case "PreToolUse":
         set(.tool)
         r.tool = event.toolName
-    case "PostToolUse":
+    case "PostToolUse" where !event.failed:
         set(.thinking)
         r.failures = 0
-    case "PostToolUseFailure":
+    case "PostToolUseFailure", "PostToolUse":
         r.failures += 1
         set(r.failures >= 3 ? .failed : .thinking)
     case "PermissionRequest", "Notification":
@@ -64,6 +69,19 @@ public func reduce(_ record: SessionRecord?, _ event: HookEvent, now: Date) -> S
         if r.phase == .idle { set(.thinking) }
     case "SubagentStop":
         r.subagents.removeAll { $0 == event.agentID }
+    case "Stop" where event.agent == .agy:
+        switch event.stopReason {
+        case "ERROR": set(.failed)
+        case "USER_CANCELED": set(.idle)
+        default:
+            // Background work or subagents still running: not done yet.
+            if event.fullyIdle == false { set(.thinking) } else { set(.done); r.subagents = [] }
+        }
+    case "PreInvocation":
+        set(.thinking)
+        r.tool = nil
+    case "PostInvocation":
+        if r.phase == .idle { set(.thinking) }
     case "Stop":
         set(.done)
         r.subagents = []

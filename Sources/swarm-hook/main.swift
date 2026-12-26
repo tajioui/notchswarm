@@ -9,6 +9,9 @@ if let i = arguments.firstIndex(of: "--agent"), i + 1 < arguments.count, let nam
     agent = named
 }
 
+// Antigravity counts empty output as a failed hook; `{}` means "no decision".
+if agent == .agy { FileHandle.standardOutput.write(Data("{}".utf8)) }
+
 let input = FileHandle.standardInput.readDataToEndOfFile()
 guard let event = HookEvent.decode(input, agent: agent) else { exit(0) }
 

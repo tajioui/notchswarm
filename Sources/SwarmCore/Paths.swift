@@ -37,7 +37,11 @@ public enum AgentDetection {
     /// Agents whose config folder exists: `~/.claude` for Claude Code, `~/.codex` for Codex.
     public static func detected(home: URL = Paths.home) -> [Agent] {
         Agent.allCases.filter { agent in
-            let folder = agent == .claude ? ".claude" : ".codex"
+            let folder = switch agent {
+            case .claude: ".claude"
+            case .codex: ".codex"
+            case .agy: ".gemini/antigravity-cli"
+            }
             var dir: ObjCBool = false
             return FileManager.default.fileExists(atPath: home.appendingPathComponent(folder).path, isDirectory: &dir) && dir.boolValue
         }
