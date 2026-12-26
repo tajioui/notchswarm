@@ -21,6 +21,8 @@ public func reduce(_ record: SessionRecord?, _ event: HookEvent, now: Date) -> S
                                     created: now, since: now, updated: now)
     r.updated = now
     if r.project == "?" { r.project = projectName(event.cwd) }
+    // A subagent's events carry the subagent's transcript; the session keeps its own.
+    if r.transcriptPath == nil, event.agentID == nil { r.transcriptPath = event.transcriptPath }
 
     func set(_ phase: Phase) {
         if r.phase != phase {

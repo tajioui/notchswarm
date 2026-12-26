@@ -16,10 +16,12 @@ public struct HookEvent: Equatable, Sendable {
     /// Antigravity's Stop: `terminationReason` and `fullyIdle`.
     public var stopReason: String?
     public var fullyIdle: Bool?
+    /// Where the agent writes its transcript; the app reads token counts from it, never text.
+    public var transcriptPath: String?
 
     public init(agent: Agent, sessionID: String, name: String, cwd: String? = nil, toolName: String? = nil,
                 notificationType: String? = nil, agentID: String? = nil, agentType: String? = nil, failed: Bool = false,
-                stopReason: String? = nil, fullyIdle: Bool? = nil) {
+                stopReason: String? = nil, fullyIdle: Bool? = nil, transcriptPath: String? = nil) {
         self.agent = agent
         self.sessionID = sessionID
         self.name = name
@@ -31,6 +33,7 @@ public struct HookEvent: Equatable, Sendable {
         self.failed = failed
         self.stopReason = stopReason
         self.fullyIdle = fullyIdle
+        self.transcriptPath = transcriptPath
     }
 
     /// Nil when the data isn't a JSON object or lacks `session_id` / `hook_event_name`.
@@ -44,7 +47,7 @@ public struct HookEvent: Equatable, Sendable {
         guard let sessionID = text("session_id"), let name = text("hook_event_name") else { return nil }
         return HookEvent(agent: agent, sessionID: sessionID, name: name, cwd: text("cwd"), toolName: text("tool_name"),
                          notificationType: text("notification_type"), agentID: text("agent_id"),
-                         agentType: text("agent_type"))
+                         agentType: text("agent_type"), transcriptPath: text("transcript_path"))
     }
 
     /// Antigravity uses camelCase and conversations: a subagent is a conversation whose root differs.
@@ -56,6 +59,7 @@ public struct HookEvent: Equatable, Sendable {
         return HookEvent(agent: .agy, sessionID: root, name: name, cwd: cwd, toolName: tool,
                          agentID: conversation == root ? nil : conversation,
                          failed: name == "PostToolUse" && text("error") != nil,
-                         stopReason: text("terminationReason"), fullyIdle: object["fullyIdle"] as? Bool)
+                         stopReason: text("terminationReason"), fullyIdle: object["fullyIdle"] as? Bool,
+                         transcriptPath: text("transcriptPath"))
     }
 }

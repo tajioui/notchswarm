@@ -29,6 +29,8 @@ public struct SessionRecord: Codable, Equatable, Sendable {
     /// Bundle id of the app the session runs in.
     public var app: String?
     public var agentPID: Int32?
+    /// The session's own transcript (from the hook payload), for token counts.
+    public var transcriptPath: String?
 
     public init(agent: Agent, sessionID: String, project: String, phase: Phase = .idle, created: Date,
                 since: Date, updated: Date, tool: String? = nil, subagents: [String] = [],
@@ -69,5 +71,6 @@ extension SessionRecord {
         tty = try c.decodeIfPresent(String.self, forKey: .tty)
         app = try c.decodeIfPresent(String.self, forKey: .app)
         agentPID = try c.decodeIfPresent(Int32.self, forKey: .agentPID)
+        transcriptPath = try c.decodeIfPresent(String.self, forKey: .transcriptPath)
     }
 }
