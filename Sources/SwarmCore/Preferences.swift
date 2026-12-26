@@ -21,6 +21,8 @@ public struct Preferences: Codable, Equatable, Sendable {
     public var heat = false
     public var peek = true
     public var jump = true
+    public var stickyDone = true
+    public var hotkey = true
     public var launchAtLogin = true
     public var onboarded = false
 
@@ -38,6 +40,8 @@ public struct Preferences: Codable, Equatable, Sendable {
         heat = (try? c.decodeIfPresent(Bool.self, forKey: .heat)) ?? d.heat
         peek = (try? c.decodeIfPresent(Bool.self, forKey: .peek)) ?? d.peek
         jump = (try? c.decodeIfPresent(Bool.self, forKey: .jump)) ?? d.jump
+        stickyDone = (try? c.decodeIfPresent(Bool.self, forKey: .stickyDone)) ?? d.stickyDone
+        hotkey = (try? c.decodeIfPresent(Bool.self, forKey: .hotkey)) ?? d.hotkey
         launchAtLogin = (try? c.decodeIfPresent(Bool.self, forKey: .launchAtLogin)) ?? d.launchAtLogin
         onboarded = (try? c.decodeIfPresent(Bool.self, forKey: .onboarded)) ?? d.onboarded
     }

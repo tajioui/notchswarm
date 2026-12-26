@@ -9,7 +9,7 @@ struct FlowView: View {
     static let height: CGFloat = 156
     static let rowHeight: CGFloat = 18
     static let rowGap: CGFloat = 3
-    static let barsWidth: CGFloat = 406
+    static let barsWidth: CGFloat = 444
 
     var body: some View {
         let flow = model.flow

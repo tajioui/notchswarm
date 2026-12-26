@@ -70,15 +70,19 @@ public struct SessionStore: Sendable {
         }
     }
 
-    /// Removes sessions whose agent process is gone, or that have no pid and saw no event for 6 hours.
+    /// Removes sessions whose agent process is gone, superseded Antigravity conversations on the same PID/TTY,
+    /// or sessions that have no pid and saw no event for 6 hours.
     @discardableResult
     public func prune(isAlive: (Int32) -> Bool, now: Date) -> Int {
+        let currentAll = loadAll()
+        let superseded = Self.supersededAgyKeys(in: currentAll)
         func stale(_ r: SessionRecord) -> Bool {
+            if superseded.contains(r.key) { return true }
             if let pid = r.agentPID { return !isAlive(pid) }
             return now.timeIntervalSince(r.updated) > 6 * 3600
         }
         var removed = 0
-        for r in loadAll() where stale(r) {
+        for r in currentAll where stale(r) {
             var gone = false
             try? update(agent: r.agent, sessionID: r.sessionID) { current in
                 guard let current, !stale(current) else { gone = true; return nil }
@@ -87,6 +91,33 @@ public struct SessionStore: Sendable {
             if gone { removed += 1 }
         }
         return removed
+    }
+
+    /// Antigravity runs multiple conversations sequentially in one CLI process and has no SessionEnd hook.
+    /// Older finished/idle Antigravity sessions sharing a PID (or TTY) with a newer one are superseded.
+    public static func supersededAgyKeys(in records: [SessionRecord]) -> Set<String> {
+        var groups: [String: [SessionRecord]] = [:]
+        for r in records where r.agent == .agy {
+            let groupKey: String?
+            if let pid = r.agentPID {
+                groupKey = "pid:\(pid)"
+            } else if let tty = r.tty {
+                groupKey = "tty:\(tty)"
+            } else {
+                groupKey = nil
+            }
+            if let groupKey { groups[groupKey, default: []].append(r) }
+        }
+        var drop: Set<String> = []
+        for list in groups.values where list.count > 1 {
+            guard let newest = list.max(by: { ($0.updated, $0.created) < ($1.updated, $1.created) }) else { continue }
+            for r in list where r.key != newest.key {
+                if !r.phase.isWorking && r.phase != .needsYou {
+                    drop.insert(r.key)
+                }
+            }
+        }
+        return drop
     }
 
     /// True when a process with this pid exists.

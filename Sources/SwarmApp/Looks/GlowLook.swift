@@ -8,7 +8,7 @@ struct GlowLook: View {
     let band: CGSize
 
     var body: some View {
-        TimelineView(.animation) { ctx in
+        TimelineView(.periodic(from: .now, by: 1.0 / 15.0)) { ctx in
             let b = wave(ctx.date.timeIntervalSinceReferenceDate, max(Theme.pulse(phase), 0.8))
             let color = Theme.color(phase)
             ZStack(alignment: .top) {

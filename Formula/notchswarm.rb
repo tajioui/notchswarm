@@ -1,8 +1,8 @@
 class Notchswarm < Formula
-  desc "Shows your Claude Code and Codex sessions on the MacBook notch"
+  desc "Shows your Claude Code, Codex and Antigravity sessions on the MacBook notch"
   homepage "https://github.com/tajioui/notchswarm"
   url "https://github.com/tajioui/notchswarm/archive/refs/tags/v0.1.0.tar.gz"
-  sha256 "REPLACE_WITH_SHA256_FROM_RELEASE_SH"
+  sha256 "bf5d13fbdaeccb2110fecb62b51a95354ef17e10b74e20f8e1ce6e7bfc65f602"
   license "MIT"
   head "https://github.com/tajioui/notchswarm.git", branch: "main"
 

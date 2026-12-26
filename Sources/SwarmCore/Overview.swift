@@ -16,12 +16,17 @@ extension Phase {
     public var isWorking: Bool { self == .thinking || self == .tool }
 }
 
-/// Seconds a done or failed session keeps its colour before fading to idle.
+/// Seconds a done or failed session keeps its colour before fading to idle when `stickyDone` is off.
 public let settleSeconds: TimeInterval = 8
+/// Safety expiry for sticky done/failed sessions so abandoned tabs don't stay lit forever.
+public let stickyDoneExpiry: TimeInterval = 4 * 3600
 
-/// The phase to draw: done and failed fade to idle after `settleSeconds`.
-public func displayPhase(_ r: SessionRecord, now: Date) -> Phase {
-    if (r.phase == .done || r.phase == .failed) && now.timeIntervalSince(r.since) > settleSeconds { return .idle }
+/// The phase to draw: done and failed fade to idle once acknowledged (`seenAt >= since`) or after the timeout.
+public func displayPhase(_ r: SessionRecord, now: Date, stickyDone: Bool = false, seenAt: Date? = nil) -> Phase {
+    guard r.phase == .done || r.phase == .failed else { return r.phase }
+    if let seenAt, seenAt >= r.since { return .idle }
+    let timeout = stickyDone ? stickyDoneExpiry : settleSeconds
+    if now.timeIntervalSince(r.since) > timeout { return .idle }
     return r.phase
 }
 
@@ -47,10 +52,11 @@ public struct Overview: Equatable, Sendable {
     public static let empty = Overview(records: [], now: Date())
 
     /// `limit`: the most dots to show (fewer when the notch is narrow); the rest count as overflow.
-    public init(records: [SessionRecord], now: Date, limit: Int = Overview.maxDots) {
+    public init(records: [SessionRecord], now: Date, limit: Int = Overview.maxDots,
+                stickyDone: Bool = false, seen: [String: Date] = [:]) {
         let faded = records.map { r -> SessionRecord in
             var r = r
-            r.phase = displayPhase(r, now: now)
+            r.phase = displayPhase(r, now: now, stickyDone: stickyDone, seenAt: seen[r.key])
             return r
         }
         let byCreation = faded.sorted { ($0.created, $0.sessionID) < ($1.created, $1.sessionID) }
@@ -74,11 +80,20 @@ public struct Overview: Equatable, Sendable {
     public func oldestNeedsYou() -> SessionRecord? {
         all.filter { $0.phase == .needsYou }.min { $0.since < $1.since }
     }
+
+    /// The earliest session in a given phase (e.g. oldest unseen `.failed` or `.done`).
+    public func oldest(_ phase: Phase) -> SessionRecord? {
+        all.filter { $0.phase == phase }.min { $0.since < $1.since }
+    }
 }
 
 extension Overview {
-    /// Where a click on the notch goes: the session waiting longest, else the one that changed last.
+    /// Where a click on the notch or the jump hotkey goes:
+    /// waiting on you → failed → finished (unseen) → most recently active session.
     public func jumpTarget() -> SessionRecord? {
-        oldestNeedsYou() ?? all.filter { $0.phase != .idle }.max { $0.since < $1.since }
+        oldestNeedsYou()
+            ?? oldest(.failed)
+            ?? oldest(.done)
+            ?? all.filter { $0.phase != .idle }.max { $0.since < $1.since }
     }
 }

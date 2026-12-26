@@ -16,20 +16,20 @@ struct DotRing: View {
     static let duration = 0.8
 
     var body: some View {
-        TimelineView(.animation) { ctx in
-            let p = min(max(ctx.date.timeIntervalSince(effect.start) / Self.duration, 0), 1)
-            let color = Color(nsColor: effect.color)
-            ZStack {
-                Circle()
-                    .fill(color)
-                    .frame(width: 8, height: 8)
-                    .blur(radius: 3)
-                    .scaleEffect(1 + 0.8 * easeOut(p))
-                    .opacity(0.55 * (1 - easeOut(min(p * 2, 1))))
-                Circle()
-                    .stroke(color, lineWidth: 1.5 - 0.8 * p)
-                    .frame(width: 6 + 20 * easeOut(p), height: 6 + 20 * easeOut(p))
-                    .opacity(0.9 * pow(1 - p, 1.5))
+        TimelineView(.periodic(from: .now, by: 1.0 / 30.0)) { ctx in
+            Canvas { g, size in
+                let p = min(max(ctx.date.timeIntervalSince(effect.start) / Self.duration, 0), 1)
+                let color = Color(nsColor: effect.color)
+                let cx = size.width / 2
+                let cy = size.height / 2
+                let glowR = (4 * (1 + 0.8 * easeOut(p)))
+                let glowRect = CGRect(x: cx - glowR, y: cy - glowR, width: glowR * 2, height: glowR * 2)
+                g.fill(Path(ellipseIn: glowRect), with: .color(color.opacity(0.45 * (1 - easeOut(min(p * 2, 1))))))
+                let ringD = 6 + 20 * easeOut(p)
+                let ringRect = CGRect(x: cx - ringD / 2, y: cy - ringD / 2, width: ringD, height: ringD)
+                g.stroke(Path(ellipseIn: ringRect),
+                         with: .color(color.opacity(0.9 * pow(1 - p, 1.5))),
+                         lineWidth: max(0.5, 1.5 - 0.8 * p))
             }
             .frame(width: 30, height: 30)
         }

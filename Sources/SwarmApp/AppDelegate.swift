@@ -8,12 +8,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let panel = OverlayPanel()
     let canvas = CGSize(width: 760, height: 460)
     let slot = MenuBarSlot()
+    let hotKey = GlobalHotKey()
     private var timers: [Timer] = []
     private(set) var notch: NotchInfo?
     private var nextProbe = Date.distantPast
     private var lastPreferred: Placement?
 
     func applicationWillTerminate(_ notification: Notification) {
+        hotKey.unregister()
         model.saveTokens()
         model.tokens.flush()
     }
@@ -43,6 +45,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         _ = try? Connector.refreshHook()
         model.refreshConnected()
         model.watch()
+        model.onHotkeyToggle = { [weak self] on in self?.syncHotKey(enabled: on) }
+        syncHotKey(enabled: model.prefs.hotkey)
         if !model.prefs.onboarded { model.startOnboarding() }
         timers.append(Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -50,7 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.updatePlacement()
             }
         })
-        timers.append(Timer.scheduledTimer(withTimeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
+        timers.append(Timer.scheduledTimer(withTimeInterval: 1.0 / 20.0, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.pollPointer() }
         })
         updatePlacement()
@@ -112,16 +116,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    func syncHotKey(enabled: Bool) {
+        if enabled {
+            hotKey.register { [weak self] in
+                guard let self, let target = self.model.overview.jumpTarget() else { return }
+                self.jump(to: target)
+            }
+        } else {
+            hotKey.unregister()
+        }
+    }
+
     func jump(to r: SessionRecord) {
+        model.markSeen(r)
         guard model.prefs.jump, !model.demo else { return }
         Jump.focus(r)
     }
 
-    /// 30 times a second: hover over the notch band opens the peek list and makes the panel clickable;
-    /// what hangs below the notch fades when the pointer comes within 48 pt below it.
+    /// 20 times a second: fast-path exit when pointer is away from the top of the screen;
+    /// hover over the notch band opens the peek list and makes the panel clickable.
     func pollPointer() {
         guard let info = notch else { return }
         let p = NSEvent.mouseLocation
+        // Fast path: when cursor is below the top zone and no overlay state is active, do zero AppKit work.
+        if !model.hovering && !model.faded && !model.pickerOpen && !model.cardOpen {
+            if p.y < info.screen.frame.maxY - 140 { return }
+        }
         var band = info.rect.insetBy(dx: -6, dy: 0)
         band.size.height += 2
         let slotRect = model.placement == .beside ? slot.frame() : nil

@@ -7,7 +7,7 @@ struct PickerCard: View {
     var onQuit: () -> Void = {}
 
     static let width: CGFloat = 452
-    static let height: CGFloat = 318
+    static let height: CGFloat = 358
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -21,11 +21,13 @@ struct PickerCard: View {
                 }
             }
             VStack(alignment: .leading, spacing: 5) {
+                Toggle("Keep done & failed lit until checked", isOn: $model.prefs.stickyDone)
                 Toggle("Drop down when a session needs you", isOn: $model.prefs.dropDown)
                 Toggle("Ripple when a session is done", isOn: $model.prefs.ripple)
                 Toggle("Waiting heat: the dot warms up the longer it waits", isOn: $model.prefs.heat)
                 Toggle("Peek at all sessions on hover", isOn: $model.prefs.peek)
                 Toggle("Click to jump to the session's terminal", isOn: $model.prefs.jump)
+                Toggle("Global shortcut (⌃⌥J) to jump to next session", isOn: $model.prefs.hotkey)
             }
             .toggleStyle(.checkbox)
             HStack {

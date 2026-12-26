@@ -42,8 +42,11 @@ final class SwarmModel: ObservableObject {
             if prefs.onboarded, prefs.launchAtLogin != oldValue.launchAtLogin || !oldValue.onboarded {
                 LoginItem.set(prefs.launchAtLogin)
             }
+            if prefs.stickyDone != oldValue.stickyDone { reload() }
+            if prefs.hotkey != oldValue.hotkey { onHotkeyToggle?(prefs.hotkey) }
         }
     }
+    var onHotkeyToggle: ((Bool) -> Void)?
     @Published var demo = false {
         didSet { if demo { demoSim = DemoSim() }; reload() }
     }
@@ -77,11 +80,15 @@ final class SwarmModel: ObservableObject {
     @Published var flowWindow: TimeInterval = 3600 { didSet { refreshFlow() } }
     @Published var flowMeasure: TokenMeasure = .fresh { didSet { refreshFlow() } }
     @Published var flow = FlowSnapshot()
+    /// In-memory 1-line transcript context per session key (never written to disk).
+    @Published var contexts: [String: SessionContext] = [:]
 
     let store = SessionStore.standard
     lazy var tokens = TokenWorker(file: store.directory.deletingLastPathComponent().appendingPathComponent("tokens.json"))
     private var ledger = TokenLedger()
     private var records: [SessionRecord] = []
+    /// Timestamps when a finished/failed session was jumped to or dismissed by the user.
+    private var seen: [String: Date] = [:]
     /// Agent processes found by the last scan, and when each was first seen.
     private var scanned: [AgentProcess] = []
     private var firstSeen: [Int32: Date] = [:]
@@ -91,6 +98,7 @@ final class SwarmModel: ObservableObject {
     private var source: DispatchSourceFileSystemObject?
     private var ticks = 0
     private var loaded = false
+    private var storeDirty = true
     private var bannerUntil = Date.distantPast
 
     static let bannerHeight: CGFloat = 30
@@ -197,16 +205,36 @@ final class SwarmModel: ObservableObject {
         return CGSize(width: width, height: notch.height + rows)
     }
 
-    func reload() {
-        let loadedRecords = store.loadAll()
-        self.records = loadedRecords
-        // Sessions that haven't sent a hook event yet (e.g. idle since before Connect) still get a dot.
-        let placeholders = discoveredRecords(scanned, known: loadedRecords, firstSeen: firstSeen, now: Date())
-        let all = demo ? demoSim.records : loadedRecords + placeholders
+    func markSeen(_ r: SessionRecord) {
+        guard r.phase == .done || r.phase == .failed else { return }
+        seen[r.key] = Date()
+        reload()
+    }
+
+    func dismissAllDone() {
         let now = Date()
-        let fit = dotFit(total: all.filter { displayPhase($0, now: now) != .idle }.count)
+        for r in overview.all where r.phase == .done || r.phase == .failed {
+            seen[r.key] = now
+        }
+        reload()
+    }
+
+    func reload(fromDisk: Bool = false) {
+        if fromDisk || storeDirty {
+            let loadedRecords = store.loadAll()
+            let superseded = SessionStore.supersededAgyKeys(in: loadedRecords)
+            self.records = loadedRecords.filter { !superseded.contains($0.key) }
+            storeDirty = false
+        }
+        // Sessions that haven't sent a hook event yet (e.g. idle since before Connect) still get a dot.
+        let now = Date()
+        let placeholders = discoveredRecords(scanned, known: records, firstSeen: firstSeen, now: now)
+        let all = demo ? demoSim.records : records + placeholders
+        let sticky = demo ? false : prefs.stickyDone
+        let seenMap = demo ? [:] : seen
+        let fit = dotFit(total: all.filter { displayPhase($0, now: now, stickyDone: sticky, seenAt: seenMap[$0.key]) != .idle }.count)
         if CGFloat(fit.gap) != dotGap { dotGap = CGFloat(fit.gap) }
-        let next = Overview(records: all, now: now, limit: fit.count)
+        let next = Overview(records: all, now: now, limit: fit.count, stickyDone: sticky, seen: seenMap)
         if loaded { react(to: moments(from: overview, to: next)) }
         loaded = true
         if let b = banner, !next.isWaiting(key: b.key) { banner = nil }
@@ -236,26 +264,33 @@ final class SwarmModel: ObservableObject {
             tileSim.step(now: now)
             tileOverview = Overview(records: tileSim.records, now: now)
         }
-        if ticks % 5 == 0 { store.prune(isAlive: SessionStore.processExists, now: now) }
-        if ticks % 3 == 1 { scan(now: now) }
+        if ticks % 5 == 0 {
+            if store.prune(isAlive: SessionStore.processExists, now: now) > 0 { storeDirty = true }
+            let liveKeys = Set(records.map(\.key))
+            seen = seen.filter { liveKeys.contains($0.key) }
+        }
+        if ticks % 5 == 1 { scan(now: now) }
         if banner != nil && bannerUntil < now { banner = nil }
         if ticks % 2 == 0 { readTokens(now: now) }
         if effects.contains(where: { now.timeIntervalSince($0.start) > 1.2 }) {
             effects.removeAll { now.timeIntervalSince($0.start) > 1.2 }
         }
-        reload()
+        reload(fromDisk: ticks % 5 == 0)
     }
 
     static let peekHeaderHeight: CGFloat = 26
 
     var peekHeight: CGFloat {
-        Self.peekHeaderHeight + (peekTab == .flow ? FlowView.height : PeekList.height(overview))
+        Self.peekHeaderHeight + (peekTab == .flow ? FlowView.height : PeekList.height(overview, contexts: contexts))
     }
 
     private func readTokens(now: Date) {
-        tokens.read(records) { [weak self] entries in
+        tokens.read(records) { [weak self] entries, newContexts in
             guard let self else { return }
-            self.ledger.add(entries)
+            if newContexts != self.contexts { self.contexts = newContexts }
+            if !entries.isEmpty {
+                self.ledger.add(entries)
+            }
             self.ledger.prune(now: Date())
             self.refreshFlow()
             if Date().timeIntervalSince(self.lastSave) > 30 { self.saveTokens() }
@@ -283,12 +318,17 @@ final class SwarmModel: ObservableObject {
         if next != flow { flow = next }
     }
 
-    /// Finds running agent programs; the ones without a hook record show as idle placeholders.
+    /// Finds running agent programs off the main thread; the ones without a hook record show as idle placeholders.
     func scan(now: Date = Date()) {
-        scanned = ProcessScan.agents()
-        let pids = Set(scanned.map(\.pid))
-        firstSeen = firstSeen.filter { pids.contains($0.key) }
-        for pid in pids where firstSeen[pid] == nil { firstSeen[pid] = now }
+        tokens.scanAgents { [weak self] found in
+            guard let self else { return }
+            let changed = found != self.scanned
+            self.scanned = found
+            let pids = Set(found.map(\.pid))
+            self.firstSeen = self.firstSeen.filter { pids.contains($0.key) }
+            for pid in pids where self.firstSeen[pid] == nil { self.firstSeen[pid] = now }
+            if changed { self.reload() }
+        }
     }
 
     /// Reloads whenever a session file is added, replaced or removed.
@@ -298,11 +338,16 @@ final class SwarmModel: ObservableObject {
         guard fd >= 0 else { return }
         let src = DispatchSource.makeFileSystemObjectSource(fileDescriptor: fd, eventMask: [.write, .delete, .rename],
                                                             queue: .main)
-        src.setEventHandler { [weak self] in MainActor.assumeIsolated { self?.reload() } }
+        src.setEventHandler { [weak self] in
+            MainActor.assumeIsolated {
+                self?.storeDirty = true
+                self?.reload(fromDisk: true)
+            }
+        }
         src.setCancelHandler { close(fd) }
         src.resume()
         source = src
         scan()
-        reload()
+        reload(fromDisk: true)
     }
 }

@@ -27,14 +27,21 @@ A session waiting for your next prompt is idle: it has no dot, and when every se
 Needs macOS 14 or later and Xcode 16 or later. Swarm is built on your Mac, so there is no Gatekeeper warning.
 
 ```sh
+brew install tajioui/tap/notchswarm
+open "$(brew --prefix notchswarm)/Swarm.app"
+```
+
+To keep it with your other apps: `cp -R "$(brew --prefix notchswarm)/Swarm.app" ~/Applications/`. Installing by the full name trusts only this formula ([tap trust](https://docs.brew.sh/Tap-Trust)).
+
+If Homebrew says your Xcode is too old for your macOS, build from source instead:
+
+```sh
 git clone https://github.com/tajioui/notchswarm.git
 cd notchswarm
 scripts/bundle.sh
 cp -R build/Swarm.app ~/Applications/
 open ~/Applications/Swarm.app
 ```
-
-A Homebrew tap is planned.
 
 ## First run
 
@@ -63,7 +70,7 @@ Antigravity's hooks have no permission or session-end event, so its sessions nev
 
 1. Right-click the notch, then Disconnect each agent (or click Undo right after connecting).
 2. Quit Swarm from the same menu.
-3. Delete `Swarm.app`.
+3. `brew uninstall notchswarm` (or delete `Swarm.app` if you built it yourself).
 4. `rm -rf ~/Library/Application\ Support/Swarm`
 
 ## Build from source
