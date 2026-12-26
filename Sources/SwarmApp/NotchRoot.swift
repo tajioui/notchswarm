@@ -86,8 +86,7 @@ struct UnderIsland: View {
                 }
                 PickerCard(model: model, onQuit: onQuit).transition(.opacity)
             } else if model.peekOpen {
-                PeekList(overview: model.overview, onPick: onPick, onSettings: { model.pickerOpen = true },
-                         pointer: model.pointer)
+                PeekPanel(model: model, onPick: onPick)
                     .transition(.opacity)
             } else {
                 if model.showBanner, let b = model.banner {

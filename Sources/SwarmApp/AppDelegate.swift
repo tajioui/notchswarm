@@ -13,6 +13,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var nextProbe = Date.distantPast
     private var lastPreferred: Placement?
 
+    func applicationWillTerminate(_ notification: Notification) {
+        model.saveTokens()
+        model.tokens.flush()
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         let host = ClickThroughHost(rootView: NotchRoot(
             model: model, canvas: canvas,

@@ -18,6 +18,20 @@ struct Effect: Identifiable {
     let start = Date()
 }
 
+enum PeekTab { case sessions, flow }
+
+/// What the Flow tab and the session sparklines draw, computed once a tick from the ledger.
+struct FlowSnapshot: Equatable {
+    var tree = FlowNode(name: "all", value: 0, children: [])
+    /// Paths (project, layer, model) that used tokens in the last two minutes.
+    var active: Set<[String]> = []
+    var total = 0
+    /// The window's tokens over time, oldest first.
+    var series: [Int] = []
+    /// Per session: tokens per minute over the last 10 minutes.
+    var sessions: [String: [Int]] = [:]
+}
+
 @MainActor
 final class SwarmModel: ObservableObject {
     @Published var overview: Overview = .empty
@@ -59,8 +73,16 @@ final class SwarmModel: ObservableObject {
     @Published var connected: [Agent: Bool] = [:]
     @Published var banner: Banner?
     @Published var effects: [Effect] = []
+    @Published var peekTab: PeekTab = .sessions
+    @Published var flowWindow: TimeInterval = 3600 { didSet { refreshFlow() } }
+    @Published var flowMeasure: TokenMeasure = .fresh { didSet { refreshFlow() } }
+    @Published var flow = FlowSnapshot()
 
     let store = SessionStore.standard
+    lazy var tokens = TokenWorker(file: store.directory.deletingLastPathComponent().appendingPathComponent("tokens.json"))
+    private var ledger = TokenLedger()
+    private var records: [SessionRecord] = []
+    private var lastSave = Date()
     private var demoSim = DemoSim()
     private var tileSim = DemoSim()
     private var source: DispatchSourceFileSystemObject?
@@ -73,6 +95,7 @@ final class SwarmModel: ObservableObject {
 
     init() {
         prefs = Preferences.load(.standard)
+        ledger = tokens.load()
     }
 
     var look: Look { previewLook ?? prefs.look }
@@ -153,7 +176,7 @@ final class SwarmModel: ObservableObject {
             return CGSize(width: PickerCard.width, height: notch.height + lookRowHeight + PickerCard.height)
         }
         guard overview.visible else { return nil }
-        if peekOpen { return CGSize(width: max(notch.width, PeekList.width), height: notch.height + PeekList.height(overview)) }
+        if peekOpen { return CGSize(width: max(notch.width, PeekList.width), height: notch.height + peekHeight) }
         let rows = lookRowHeight + (showBanner ? Self.bannerHeight : 0)
         guard rows > 0 else { return nil }
         let width = max(notch.width, lookRowHeight > 0 ? lookRowWidth : 0, showBanner ? 300 : 0)
@@ -161,8 +184,9 @@ final class SwarmModel: ObservableObject {
     }
 
     func reload() {
-        let records = demo ? demoSim.records : store.loadAll()
-        let next = Overview(records: records, now: Date())
+        let loadedRecords = store.loadAll()
+        self.records = loadedRecords
+        let next = Overview(records: demo ? demoSim.records : loadedRecords, now: Date())
         if loaded { react(to: moments(from: overview, to: next)) }
         loaded = true
         if let b = banner, !next.isWaiting(key: b.key) { banner = nil }
@@ -194,10 +218,48 @@ final class SwarmModel: ObservableObject {
         }
         if ticks % 5 == 0 { store.prune(isAlive: SessionStore.processExists, now: now) }
         if banner != nil && bannerUntil < now { banner = nil }
+        if ticks % 2 == 0 { readTokens(now: now) }
         if effects.contains(where: { now.timeIntervalSince($0.start) > 1.2 }) {
             effects.removeAll { now.timeIntervalSince($0.start) > 1.2 }
         }
         reload()
+    }
+
+    static let peekHeaderHeight: CGFloat = 26
+
+    var peekHeight: CGFloat {
+        Self.peekHeaderHeight + (peekTab == .flow ? FlowView.height : PeekList.height(overview))
+    }
+
+    private func readTokens(now: Date) {
+        tokens.read(records) { [weak self] entries in
+            guard let self else { return }
+            self.ledger.add(entries)
+            self.ledger.prune(now: Date())
+            self.refreshFlow()
+            if Date().timeIntervalSince(self.lastSave) > 30 { self.saveTokens() }
+        }
+    }
+
+    func saveTokens() {
+        lastSave = Date()
+        tokens.save(ledger, keeping: records)
+    }
+
+    func refreshFlow() {
+        let now = Date()
+        var next = FlowSnapshot()
+        next.tree = ledger.tree(window: flowWindow, measure: flowMeasure, now: now)
+        next.total = next.tree.value
+        let minutes = ledger.perMinute(window: flowWindow, measure: flowMeasure, now: now)
+        next.series = minutes.count > 60 ? stride(from: 0, to: minutes.count, by: 30).map { minutes[$0..<min($0 + 30, minutes.count)].reduce(0, +) } : minutes
+        var active: Set<[String]> = []
+        for p in ledger.tree(window: 120, measure: .all, now: now).children {
+            for l in p.children { for m in l.children { active.insert([p.name, l.name, m.name]) } }
+        }
+        next.active = active
+        for r in overview.all { next.sessions[r.key] = ledger.perMinute(window: 600, measure: flowMeasure, now: now, sessionKey: r.key) }
+        if next != flow { flow = next }
     }
 
     /// Reloads whenever a session file is added, replaced or removed.

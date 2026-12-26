@@ -31,17 +31,31 @@ public struct TokenEntry: Equatable, Sendable, Codable {
 /// Reads token counts from the agents' own transcripts, incrementally: each call returns only what was
 /// appended since the last call. Lines without token numbers are skipped before parsing; no text is kept.
 public final class TokenReader {
-    struct Totals: Equatable { var input = 0, cached = 0, cacheWrite = 0, output = 0, total = 0 }
+    struct Totals: Equatable, Codable { var input = 0, cached = 0, cacheWrite = 0, output = 0, total = 0 }
 
-    struct FileState {
+    public struct FileState: Equatable, Codable {
         var offset: UInt64 = 0
         var codexTotals: Totals?
         var codexModel = "?"
     }
 
-    private var files: [String: FileState] = [:]
-    /// Message ids already counted, per session (Claude repeats a message's usage once per content block).
-    private var seen: [String: Set<String>] = [:]
+    /// What the reader has already consumed; saved with the ledger so a relaunch doesn't count anything twice.
+    public struct State: Equatable, Codable {
+        public internal(set) var files: [String: FileState] = [:]
+        /// Message ids already counted, per session (Claude repeats a message's usage once per content block).
+        var seen: [String: Set<String>] = [:]
+        public init() {}
+    }
+
+    public var state = State()
+    private var files: [String: FileState] {
+        get { state.files }
+        set { state.files = newValue }
+    }
+    private var seen: [String: Set<String>] {
+        get { state.seen }
+        set { state.seen = newValue }
+    }
 
     public init() {}
 
@@ -63,6 +77,15 @@ public final class TokenReader {
         case .agy:
             return readLines(path) { Self.agyEntry($0, r) }
         }
+    }
+
+    /// Drops what is kept for sessions that are gone: their files' positions and seen message ids.
+    public func forget(except records: [SessionRecord]) {
+        let paths = Set(records.compactMap(\.transcriptPath))
+        let folders = paths.map { URL(fileURLWithPath: $0).deletingPathExtension().path + "/" }
+        files = files.filter { path, _ in paths.contains(path) || folders.contains { path.hasPrefix($0) } }
+        let keys = Set(records.map(\.key))
+        seen = seen.filter { keys.contains($0.key) }
     }
 
     static func subagentType(meta: URL) -> String {
